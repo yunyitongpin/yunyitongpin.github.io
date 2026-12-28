@@ -2,23 +2,41 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { videoLessons } from '../data/videoLessons'
+import { hanziVideos } from '../data/hanziVideos'
 
 const route = useRoute()
 const router = useRouter()
 const keyword = ref('')
 const selectedLesson = ref(null)
 const stageRef = ref(null)
+const filmStageRef = ref(null)
 const lessons = videoLessons
+const videos = hanziVideos
 const filteredLessons = computed(() => {
   const needle = keyword.value.trim().toLowerCase()
   if (!needle) return lessons
   return lessons.filter((item) => [item.title, item.targetText, item.type, item.level, item.aiTool, item.meaning, item.videoUrl ? '已生成 可播放' : '制作脚本 未生成 分镜', ...item.keywords].join(' ').toLowerCase().includes(needle))
 })
+const filteredVideos = computed(() => {
+  const needle = keyword.value.trim().toLowerCase()
+  if (!needle) return videos
+  return videos.filter((item) => [item.char, item.source, '汉字短片', '视频'].join(' ').toLowerCase().includes(needle))
+})
+const activeClip = computed(() => {
+  const clip = route.query.clip
+  return typeof clip === 'string' && videos.some((item) => item.char === clip) ? clip : null
+})
+const selectedVideo = computed(() => videos.find((item) => item.char === activeClip.value) || null)
+const videoSeconds = computed(() => videos.reduce((total, clip) => total + clip.seconds, 0))
 const activeId = computed(() => (route.query.lesson && lessons.some((lesson) => String(lesson.id) === String(route.query.lesson)) ? Number(route.query.lesson) : null))
 const selected = computed(() => lessons.find((lesson) => lesson.id === activeId.value))
-const clipTotal = computed(() => lessons.reduce((count, lesson) => count + Number.parseInt(lesson.duration) || 0, 0))
-const scriptCount = computed(() => lessons.reduce((count, lesson) => count + lesson.script.length, 0))
-const choose = (lesson) => { selectedLesson.value = lesson; router.replace({ query: { ...route.query, lesson: lesson.id } }) }
+const choose = (lesson) => { selectedLesson.value = lesson; router.replace({ query: { ...route.query, lesson: lesson.id, clip: undefined } }) }
+async function chooseVideo(clip) {
+  await router.replace({ query: { ...route.query, clip: clip.char, lesson: undefined } })
+  await nextTick()
+  filmStageRef.value?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+}
+const closeVideo = () => router.replace({ query: { ...route.query, clip: undefined } })
 const clearSearch = () => { keyword.value = '' }
 watch(activeId, (id) => {
   if (!id) { selectedLesson.value = null; return }
@@ -49,32 +67,70 @@ async function copyText(text, label) {
   <div class="library-page">
     <div class="wrap page-mast library-mast">
       <div>
-        <span class="kicker">中文短视频 · 脚本与教学手帖</span>
+        <span class="kicker">汉字短片 · 教学手帖</span>
         <h1>从一个字，走进一段画面。</h1>
-        <p class="lede">三份教学短视频脚本。先看教学目标，再把画面与练习讲清楚。</p>
+        <p class="lede">十八段汉字短片，三份教学手帖。先看字在画面里亮起来，再读分镜、做练习。</p>
       </div>
       <ul class="mast-stats library-stats" aria-label="视频资源统计">
-        <li><strong>{{ lessons.length }}</strong><span>套脚本</span></li>
-        <li><strong>{{ clipTotal }}</strong><span>秒设计时长</span></li>
-        <li><strong>{{ scriptCount }}</strong><span>条分镜提示</span></li>
+        <li><strong>{{ videos.length }}</strong><span>个汉字短片</span></li>
+        <li><strong>{{ lessons.length }}</strong><span>套教学手帖</span></li>
+        <li><strong>{{ videoSeconds }}</strong><span>秒视频时长</span></li>
       </ul>
     </div>
 
     <div class="wrap library-contents">
       <div class="chapter">
-        <h2 id="clips-title"><span class="chapter-number">02</span> 视频与脚本</h2>
-        <span class="aside">从主题开始选一篇</span>
+        <h2 id="clips-title"><span class="chapter-number">02</span> 汉字短片</h2>
+        <span class="aside">点一个字，马上看</span>
       </div>
       <div class="finder video-finder">
         <label class="finder-search">
-          <span class="sr-only">搜索视频脚本</span>
+          <span class="sr-only">搜索汉字短片与教学手帖</span>
           <span aria-hidden="true" class="finder-icon">⌕</span>
           <input v-model="keyword" type="search" placeholder="搜汉字、等级、关键词或标题…" autocomplete="off" />
         </label>
         <div class="finder-result" role="status" aria-live="polite">
-          <span>可见 {{ filteredLessons.length }} / {{ lessons.length }} 套</span>
+          <span>短片 {{ filteredVideos.length }} / {{ videos.length }} · 手帖 {{ filteredLessons.length }} / {{ lessons.length }}</span>
           <button v-if="keyword" type="button" class="video-clear" @click="clearSearch">清空搜索</button>
         </div>
+      </div>
+
+      <div v-if="filteredVideos.length" class="film-grid" aria-label="汉字短片列表">
+        <article v-for="clip in filteredVideos" :key="clip.char" class="film-card" :class="{ 'is-active': selectedVideo?.char === clip.char }">
+          <button type="button" class="film-tile" :class="{ active: selectedVideo?.char === clip.char }" :aria-pressed="selectedVideo?.char === clip.char" :aria-label="`播放「${clip.char}」字短片`" @click="chooseVideo(clip)">
+            <img :src="clip.poster" :alt="`「${clip.char}」字短片封面`" width="1280" height="720" />
+            <span class="film-shade" aria-hidden="true"></span>
+            <span class="film-no">{{ String(clip.id).padStart(2, '0') }}</span>
+            <span class="film-duration">{{ clip.duration }}</span>
+            <span class="film-play" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M8 5v14l11-7z" /></svg></span>
+          </button>
+          <div class="film-caption"><strong>{{ clip.char }}</strong><span>{{ selectedVideo?.char === clip.char ? '已展开' : '汉字短片' }}</span></div>
+        </article>
+      </div>
+      <div v-else class="video-none film-none">
+        <p>没有找到“{{ keyword.trim() }}”的短片。</p>
+        <button type="button" class="btn btn-primary" @click="clearSearch">查看全部短片</button>
+      </div>
+
+      <section v-if="selectedVideo" ref="filmStageRef" :key="selectedVideo.char" class="film-stage" aria-labelledby="film-title">
+        <div class="film-stage-head">
+          <div class="film-stage-seal" aria-hidden="true">{{ selectedVideo.char }}</div>
+          <div class="film-stage-title">
+            <span class="lesson-no">汉字短片 {{ String(selectedVideo.id).padStart(2, '0') }} / {{ videos.length }} · {{ selectedVideo.duration }}</span>
+            <h2 id="film-title">看短片，认识「{{ selectedVideo.char }}」</h2>
+            <p>先看字形亮起，再跟着画面读一读、说一说。</p>
+          </div>
+          <button type="button" class="lesson-close" @click="closeVideo">收起 ↑</button>
+        </div>
+        <div class="film-media">
+          <video :key="selectedVideo.videoUrl" class="film-video" controls playsinline preload="metadata" :poster="selectedVideo.poster" :src="selectedVideo.videoUrl" :aria-label="`「${selectedVideo.char}」字短片`">{{ selectedVideo.char }}字短片</video>
+        </div>
+        <p class="film-source">画面来源：{{ selectedVideo.source }}。想继续看，点上面的其他字就行。</p>
+      </section>
+
+      <div class="chapter chapter-handbooks">
+        <h2 id="handbooks-title"><span class="chapter-number">03</span> 教学手帖 · 脚本</h2>
+        <span class="aside">从主题开始选一篇</span>
       </div>
 
       <div class="video-grid">
@@ -241,8 +297,41 @@ async function copyText(text, label) {
 .copy-message { padding: 0 24px 13px; text-align: right; font-size: 12px; min-height: 24px; color: var(--pine); background: #eeeadc; }
 .copy-message:empty { display: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-@media (hover: hover) { .clip:hover { transform: translateY(-3px); } }
+.film-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px 12px; }
+.film-card { min-width: 0; }
+.film-tile { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; padding: 0; border: 1px solid var(--rule); border-radius: 2px; background: #0e1a17; overflow: hidden; cursor: pointer; transition: transform .18s, box-shadow .18s; }
+.film-tile img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .3s; }
+.film-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, #08110f12 0%, #08110f00 36%, #08110f3d 100%); }
+.film-no, .film-duration { position: absolute; top: 8px; padding: 2px 6px; border-radius: 2px; background: #0c1714c9; color: #f6eed8; font: 600 10px/1.5 var(--font-sans); letter-spacing: .08em; }
+.film-no { left: 8px; }
+.film-duration { right: 8px; font-weight: 500; letter-spacing: .02em; }
+.film-play { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 34px; height: 34px; margin: -17px 0 0 -17px; border: 1px solid #fff7e04d; border-radius: 50%; background: #0c1714c9; color: #fff7e0; pointer-events: none; transition: transform .18s, background-color .18s; }
+.film-tile.active { outline: 2px solid var(--cinnabar); outline-offset: 2px; border-color: var(--cinnabar); }
+.film-tile.active .film-play { background: var(--cinnabar); }
+.film-caption { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; padding: 7px 2px 0; }
+.film-caption strong { color: var(--ink); font: 700 17px/1.4 var(--font-serif); }
+.film-caption span { color: var(--ink-faint); font-size: 11px; letter-spacing: .04em; }
+.film-card.is-active .film-caption span { color: var(--pine); font-weight: 700; }
+.film-stage { margin-top: 22px; border: 1px solid var(--rule); border-top: 3px solid var(--pine); border-radius: 2px; background: var(--sheet); scroll-margin-top: 18px; overflow: hidden; animation: show-sheet .22s ease-out; }
+.film-stage-head { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; padding: 20px 26px; border-bottom: 1px dashed var(--rule); background: linear-gradient(110deg, #f0edde, #fbfaf6 64%); }
+.film-stage-seal { display: grid; place-items: center; flex-shrink: 0; width: 66px; height: 72px; border: 1px solid #bcae91; outline: 1px dashed #c7bca9; outline-offset: 3px; background: var(--sheet); font: 500 44px/1 var(--font-kai); }
+.film-stage-title { flex: 1; min-width: 220px; }
+.film-stage-title h2 { font-size: clamp(22px, 3vw, 30px); letter-spacing: .04em; }
+.film-stage-title p { margin-top: 7px; color: var(--ink-soft); font-size: 14px; }
+.film-media { margin: 22px 26px 0; border: 1px solid #cac4b1; border-radius: 2px; background: #0c1412; overflow: hidden; }
+.film-video { display: block; width: 100%; max-height: 600px; aspect-ratio: 16 / 9; background: #0c1412; object-fit: contain; }
+.film-source { padding: 12px 26px 16px; color: var(--ink-faint); font-size: 12px; line-height: 1.8; }
+@media (hover: hover) {
+  .clip:hover { transform: translateY(-3px); }
+  .film-tile:hover { transform: translateY(-3px); box-shadow: 0 10px 22px #1e2b251f; }
+  .film-tile:hover img { transform: scale(1.04); }
+  .film-tile:hover .film-play { transform: scale(1.12); background: var(--cinnabar); }
+}
 @media (max-width: 950px) {
+  .film-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .film-stage-head { padding: 18px 20px; }
+  .film-media { margin-left: 20px; margin-right: 20px; }
+  .film-source { padding-left: 20px; padding-right: 20px; }
   .video-grid { gap: 14px; }
   .clip-body { padding: 16px; }
   .clip h3 { font-size: 18px; }
@@ -252,6 +341,14 @@ async function copyText(text, label) {
   .copy-message { padding-left: 20px; padding-right: 20px; }
 }
 @media (max-width: 760px) {
+  .film-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; }
+  .film-stage { margin-top: 18px; }
+  .film-stage-head { padding: 18px; gap: 15px; }
+  .film-stage-title { min-width: 160px; }
+  .film-stage-seal { width: 58px; height: 64px; font-size: 38px; }
+  .film-media { margin: 18px 18px 0; }
+  .film-source { padding: 11px 18px 14px; }
+  .film-caption strong { font-size: 16px; }
   .library-stats { gap: 14px; }
   .library-stats li { padding-left: 14px; min-width: auto; }
   .library-stats strong { font-size: 28px; }
@@ -266,6 +363,9 @@ async function copyText(text, label) {
   .lesson-placeholder h3 { font-size: 17px; }
   .lesson-placeholder p { font-size: 11px; }
   .lesson-columns { padding-top: 19px; padding-bottom: 19px; }
+}
+@media (max-width: 520px) {
+  .film-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) { .lesson-paper { animation: none; } }
 </style>

@@ -7,7 +7,7 @@ const router = createRouter({
     {
       path: '/',
       name: 'library',
-      // 打开网站先展示汉字视频与教学手帖。
+      // 打开网站先展示汉字短片。
       component: VideoLibraryView,
     },
     {

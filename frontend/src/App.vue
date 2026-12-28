@@ -11,8 +11,8 @@ import { RouterLink, RouterView } from 'vue-router'
           <span class="brand-name">云艺同品<span>国际中文学习手帖</span></span>
         </RouterLink>
         <nav class="main-nav" aria-label="主要导航">
-          <RouterLink to="/">汉字游戏</RouterLink>
-          <RouterLink to="/videos">汉字视频</RouterLink>
+          <RouterLink to="/games">汉字游戏</RouterLink>
+          <RouterLink to="/">汉字视频</RouterLink>
         </nav>
       </div>
     </header>

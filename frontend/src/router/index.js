@@ -6,18 +6,20 @@ const router = createRouter({
   routes: [
     {
       path: '/',
-      name: 'games',
-      // 首页直接展示小游戏列表。
-      component: () => import('../views/GamesView.vue'),
-    },
-    {
-      path: '/games',
-      redirect: '/',
+      name: 'library',
+      // 打开网站先展示汉字视频与教学手帖。
+      component: VideoLibraryView,
     },
     {
       path: '/videos',
-      name: 'library',
-      component: VideoLibraryView,
+      // 旧视频链接（含 ?clip= / ?lesson=）继续可用。
+      redirect: (to) => ({ path: '/', query: to.query, hash: to.hash }),
+    },
+    {
+      path: '/games',
+      name: 'games',
+      // 汉字游戏单独放在 /games。
+      component: () => import('../views/GamesView.vue'),
     },
     {
       path: '/:pathMatch(.*)*',

@@ -7,11 +7,15 @@
     :get-answer="getWord"
     :build-options="buildOptions"
     option-kind="text"
+    @mark-complete="onComplete"
   />
 </template>
 
-<script setup>
-import QuizGame from './QuizGame.vue'
+<script setup>import QuizGame from '../QuizGame.vue'
+
+const emit = defineEmits(['mark-complete'])
+defineProps({ gameId: { type: String, default: '' } })
+const onComplete = (score) => emit('mark-complete', score)
 import { characters } from '../../data/characters'
 import { sample, shuffle } from '../../utils/random'
 

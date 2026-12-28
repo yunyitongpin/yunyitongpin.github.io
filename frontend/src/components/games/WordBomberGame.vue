@@ -38,7 +38,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { vocabularyLessons } from '../../data/addedGameData'
 import { distractors, sample, shuffle } from '../../utils/random'
 
@@ -277,124 +277,13 @@ onBeforeUnmount(() => {
     canvas.removeEventListener('click', handleClick)
   }
 })
+
+
+
+
+
+
+const props = defineProps({ gameId: { type: String, default: '' } })
+const emit = defineEmits(['mark-complete'])
+watch([score, lives], () => { if (props.gameId && score.value > 0 && lives.value <= 0) emit('mark-complete', score.value) })
 </script>
-
-<style scoped>
-.bomber-game {
-  position: relative;
-}
-
-.game-canvas {
-  display: block;
-  width: 100%;
-  max-width: 900px;
-  aspect-ratio: 900 / 550;
-  margin: 0 auto 16px;
-  border: 1px solid #d1d5db;
-  border-radius: 18px;
-  cursor: crosshair;
-}
-
-.panel {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.mission {
-  display: flex;
-  flex-direction: column;
-  min-width: 150px;
-  padding: 10px 14px;
-  border-radius: 14px;
-  background: #f0f7f4;
-}
-
-.mission span,
-.mission small {
-  color: #6b7280;
-  font-size: 12px;
-}
-
-.mission strong {
-  color: #174236;
-  font-size: 26px;
-}
-
-.stat {
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: #f9fafb;
-  color: #2f5d50;
-  font-weight: 700;
-}
-
-.lessons {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.lessons button,
-.restart,
-.modal button {
-  padding: 10px 14px;
-  border: 1px solid #d1d5db;
-  border-radius: 12px;
-  background: white;
-  color: #374151;
-  cursor: pointer;
-}
-
-.lessons button.active,
-.restart,
-.modal button {
-  border-color: #2f5d50;
-  background: #2f5d50;
-  color: white;
-}
-
-.feedback {
-  min-height: 24px;
-  margin: 16px 0 0;
-  color: #6b7280;
-  text-align: center;
-}
-
-.feedback.ok {
-  color: #16a34a;
-}
-
-.feedback.bad {
-  color: #dc2626;
-}
-
-.overlay {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 18px;
-  background: rgba(15, 23, 42, 0.54);
-}
-
-.modal {
-  width: min(340px, calc(100% - 32px));
-  padding: 26px;
-  border-radius: 18px;
-  background: white;
-  text-align: center;
-  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.2);
-}
-
-.modal h3 {
-  margin: 0 0 10px;
-  color: #174236;
-}
-
-.modal p {
-  margin: 0 0 16px;
-  color: #4b5563;
-}
-</style>

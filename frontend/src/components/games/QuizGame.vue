@@ -1,284 +1,109 @@
 <template>
-  <div class="quiz">
+  <div class="answer-game" :class="{ finished: roundDone }">
     <div class="hud">
-      <div class="hud-item">
-        <span>得分</span>
-        <strong>{{ score }}</strong>
-      </div>
-      <div class="hud-item">
-        <span>连击</span>
-        <strong>{{ streak }}</strong>
-      </div>
-      <div class="hud-item">
-        <span>最高连击</span>
-        <strong>{{ bestStreak }}</strong>
-      </div>
-      <div class="hud-item">
-        <span>已答</span>
-        <strong>{{ answered }}</strong>
-      </div>
+      <div class="hud-item"><span>得分</span><strong>{{ score }}</strong></div>
+      <div class="hud-item"><span>连击 / 最佳</span><strong>{{ streak }} / {{ bestStreak }}</strong></div>
+      <div class="hud-item"><span>进度</span><strong>{{ answered }} / {{ limit }}</strong></div>
+      <button type="button" class="reset" @click="restart">重新开始</button>
     </div>
-
     <div class="stage">
       <p class="prompt">{{ question }}</p>
-      <div v-if="promptKind === 'char'" class="char">{{ promptText }}</div>
-      <div v-else class="prompt-box">{{ promptText }}</div>
-
-      <div class="options" :class="optionKind === 'char' ? 'options-char' : 'options-text'">
-        <button
-          v-for="option in options"
-          :key="String(option)"
-          class="option"
-          :class="optionClass(option)"
-          :disabled="picked !== null"
-          @click="choose(option)"
-        >
-          {{ formatOption(option) }}
-        </button>
+      <div :class="[promptKind === 'char' ? 'char' : 'prompt-text', { long: String(prompt).length > 38 }]">{{ prompt }}</div>
+      <div v-if="!roundDone" class="options" :class="{ text: optionKind === 'text' }">
+        <button v-for="option in options" :key="String(option)" type="button" class="option" :class="optionClass(option)" :disabled="picked !== null" @click="choose(option)">{{ displayOption(option) }}</button>
       </div>
-
-      <div class="footer">
-        <p v-if="picked !== null" class="feedback" :class="{ ok: isCorrect }">
-          {{ isCorrect ? '答对了！' : `正确答案：${formatOption(answer)}` }}
-        </p>
-        <button v-if="picked !== null" class="next" @click="nextQuestion">下一题 →</button>
+      <div v-if="roundDone || picked !== null" class="footer">
+        <p v-if="roundDone" class="feedback ok" role="status">这一轮完成，共答对 {{ correctCount }} 题，得分 {{ score }}。</p>
+        <p v-else class="feedback" :class="lastCorrect ? 'ok' : 'bad'" role="status">{{ lastCorrect ? '答对了！' : `正确答案：${displayOption(answer)}` }}</p>
+        <button v-if="roundDone" type="button" class="next" @click="playAgain">再来一轮 →</button>
+        <button v-else-if="picked !== null" type="button" class="next" @click="nextQuestion">下一题 →</button>
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
-import { sample, shuffle } from '../../utils/random'
+import { computed, onMounted, ref, watch } from 'vue'
+import { shuffle } from '../../utils/random'
 
-// 通用选择题骨架：题面（promptKind）和选项（optionKind）都可配置，
-// 不同知识维度的小游戏只需作为薄包装传入取值函数即可复用本组件。
+
+const emit = defineEmits(['mark-complete'])
 const props = defineProps({
   question: { type: String, required: true },
   pool: { type: Array, required: true },
-  getPrompt: { type: Function, required: true }, // (item) => 题面文本
-  getAnswer: { type: Function, required: true }, // (item) => 正确答案
-  promptKind: { type: String, default: 'char' }, // 'char' 大字 | 'text' 文本框
-  optionKind: { type: String, default: 'text' }, // 'char' 方块 | 'text' 文字按钮
-  buildOptions: { type: Function, default: null }, // (item, answer) => 选项数组（含答案），可自定义
-  formatOption: { type: Function, default: (v) => String(v) },
+  getPrompt: { type: Function, required: true },
+  getAnswer: { type: [Function, String], required: true },
+  buildOptions: { type: Function, default: null },
+  formatOption: { type: Function, default: (value) => String(value) },
+  promptKind: { type: String, default: 'char' },
+  optionKind: { type: String, default: 'char' },
+  gameId: { type: String, default: '' },
 })
-
-const current = ref(sample(props.pool))
-const answer = ref(null) // 当题答案，建题时确定一次（getAnswer 可能含随机性）
+const limit = 10
+const current = ref(null)
 const options = ref([])
+const answer = ref('')
 const picked = ref(null)
+const lastCorrect = ref(false)
 const score = ref(0)
 const streak = ref(0)
 const bestStreak = ref(0)
+const correctCount = ref(0)
 const answered = ref(0)
+const roundDone = computed(() => answered.value >= limit)
+const prompt = computed(() => (current.value ? props.getPrompt(current.value) : ''))
+const answerOf = (item) => typeof props.getAnswer === 'function' ? props.getAnswer(item) : item[props.getAnswer]
+const fact = (item) => `${props.getPrompt(item)}${props.formatOption(answerOf(item))}`
 
-const promptText = computed(() => props.getPrompt(current.value))
-const isCorrect = computed(
-  () => picked.value !== null && String(picked.value) === String(answer.value),
-)
-
-// 默认从题库中取其它条目的同字段值作为干扰项，按字符串去重。
-function defaultOptions(item, ans) {
-  const seen = new Set([String(ans)])
-  const others = []
-  for (const it of shuffle(props.pool)) {
-    const v = props.getAnswer(it)
-    if (!seen.has(String(v))) {
-      seen.add(String(v))
-      others.push(v)
-    }
-  }
-  return shuffle([ans, ...others.slice(0, 3)])
+// 先让候选项的唯一值去重，再排除事实与当前题目相同的其他词条。
+function uniqueValues(values, currentItem) {
+  return [...new Set(values.filter((value) => value !== '' && value !== null && value !== undefined && value !== props.getPrompt(currentItem)))]
 }
-
-function nextQuestion() {
-  current.value = sample(props.pool)
-  answer.value = props.getAnswer(current.value)
-  options.value = (props.buildOptions || defaultOptions)(current.value, answer.value)
+function makeOptions(item) {
+  const value = answerOf(item)
+  const others = props.pool.filter((other) => other !== item && fact(other) !== fact(item))
+  const alternatives = props.buildOptions ? props.buildOptions(item, value) : others.map(answerOf)
+  return shuffle(uniqueValues([value, ...alternatives], item))
+}
+function questionReady(item) {
+  const opts = makeOptions(item)
+  current.value = item
+  options.value = opts
+  answer.value = answerOf(item)
   picked.value = null
 }
-
+function nextQuestion() {
+  const candidates = props.pool
+  const next = candidates[Math.floor(Math.random() * candidates.length)]
+  questionReady(next || null)
+}
 function choose(option) {
-  if (picked.value !== null) {
-    return
-  }
+  if (picked.value !== null || roundDone.value) return
   picked.value = option
   answered.value += 1
-  if (String(option) === String(answer.value)) {
+  lastCorrect.value = option === answer.value
+  if (lastCorrect.value) {
     score.value += 10
+    correctCount.value += 1
     streak.value += 1
     bestStreak.value = Math.max(bestStreak.value, streak.value)
-  } else {
-    streak.value = 0
-  }
+  } else streak.value = 0
 }
-
 function optionClass(option) {
-  if (picked.value === null) {
-    return ''
-  }
-  if (String(option) === String(answer.value)) {
-    return 'correct'
-  }
-  if (String(option) === String(picked.value)) {
-    return 'wrong'
-  }
+  if (picked.value === null) return ''
+  if (option === answer.value) return 'correct'
+  if (option === picked.value) return 'wrong'
   return 'dimmed'
 }
+const displayOption = (option) => props.formatOption(option)
+function restart() {
+  score.value = 0; streak.value = 0; bestStreak.value = 0
+  correctCount.value = 0; answered.value = 0; picked.value = null
+  nextQuestion()
+  emit('mark-complete', score.value, true)
+}
+watch(() => props.pool, restart)
+onMounted(restart)
+const playAgain = () => { picked.value = null; emit('mark-complete', score.value, true); answered.value = 0 }
 
-nextQuestion()
 </script>
-
-<style scoped>
-.hud {
-  display: flex;
-  gap: 12px;
-  margin-bottom: 22px;
-  flex-wrap: wrap;
-}
-
-.hud-item {
-  display: flex;
-  flex-direction: column;
-  padding: 8px 16px;
-  border-radius: 12px;
-  background: #f0f7f4;
-}
-
-.hud-item span {
-  font-size: 12px;
-  color: #6b7280;
-}
-
-.hud-item strong {
-  font-size: 18px;
-  color: #2f5d50;
-}
-
-.stage {
-  text-align: center;
-}
-
-.prompt {
-  color: #6b7280;
-  margin: 0 0 12px;
-}
-
-.char {
-  font-size: 96px;
-  line-height: 1.1;
-  font-weight: 700;
-  color: #174236;
-  margin-bottom: 24px;
-}
-
-.prompt-box {
-  max-width: 620px;
-  margin: 0 auto 24px;
-  padding: 20px 24px;
-  border-radius: 16px;
-  background: #f9fafb;
-  border: 1px solid #eef2f7;
-  color: #374151;
-  font-size: 20px;
-  line-height: 1.7;
-}
-
-.options {
-  display: grid;
-  gap: 14px;
-  margin: 0 auto;
-}
-
-.options-text {
-  grid-template-columns: repeat(2, 1fr);
-  max-width: 520px;
-}
-
-.options-char {
-  grid-template-columns: repeat(4, 1fr);
-  max-width: 520px;
-}
-
-.option {
-  border: 1px solid #d1d5db;
-  border-radius: 14px;
-  background: white;
-  cursor: pointer;
-  transition: 0.15s;
-}
-
-.options-text .option {
-  padding: 16px;
-  font-size: 20px;
-}
-
-.options-char .option {
-  aspect-ratio: 1 / 1;
-  font-size: 40px;
-  font-weight: 700;
-  color: #174236;
-}
-
-.option:hover:not(:disabled) {
-  border-color: #2f5d50;
-  transform: translateY(-2px);
-}
-
-.option.correct {
-  background: #dcfce7;
-  border-color: #16a34a;
-  color: #166534;
-}
-
-.option.wrong {
-  background: #fee2e2;
-  border-color: #dc2626;
-  color: #991b1b;
-}
-
-.option.dimmed {
-  opacity: 0.55;
-}
-
-.footer {
-  margin-top: 22px;
-  min-height: 48px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-}
-
-.feedback {
-  margin: 0;
-  font-size: 16px;
-  color: #dc2626;
-}
-
-.feedback.ok {
-  color: #16a34a;
-}
-
-.next {
-  padding: 10px 22px;
-  border: none;
-  border-radius: 12px;
-  background: #2f5d50;
-  color: white;
-  font-size: 15px;
-  cursor: pointer;
-  transition: 0.2s;
-}
-
-.next:hover {
-  background: #174236;
-}
-
-@media (max-width: 640px) {
-  .options-char {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-</style>

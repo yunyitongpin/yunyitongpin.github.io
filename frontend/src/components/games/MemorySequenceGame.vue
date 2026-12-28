@@ -30,9 +30,10 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { characters } from '../../data/characters'
 import { shuffle } from '../../utils/random'
+
 
 const BOARD_SIZE = 6 // 固定 6 个方块的棋盘，题库变大也保持可玩
 const tiles = shuffle(characters)
@@ -101,90 +102,12 @@ function clickTile(index) {
     phase.value = 'over'
   }
 }
+
+
+const emit = defineEmits(['mark-complete'])
+const props = defineProps({ gameId: { type: String, default: '' } })
+let reported = false
+
+
+watch(phase, (value) => { if (props.gameId && value === 'over' && sequence.value.length > 1 && !reported.value) { reported.value = true; emit('mark-complete', (sequence.value.length - 1) * 10) } })
 </script>
-
-<style scoped>
-.hud {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 16px;
-}
-
-.hud-item {
-  display: flex;
-  flex-direction: column;
-  padding: 8px 16px;
-  border-radius: 12px;
-  background: #f0f7f4;
-}
-
-.hud-item span {
-  font-size: 12px;
-  color: #6b7280;
-}
-
-.hud-item strong {
-  font-size: 18px;
-  color: #2f5d50;
-}
-
-.reset {
-  margin-left: auto;
-  padding: 10px 18px;
-  border: none;
-  border-radius: 12px;
-  background: #2f5d50;
-  color: white;
-  font-size: 14px;
-  cursor: pointer;
-  transition: 0.2s;
-}
-
-.reset:hover {
-  background: #174236;
-}
-
-.hint {
-  margin: 0 0 18px;
-  color: #6b7280;
-  text-align: center;
-  min-height: 22px;
-}
-
-.board {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
-  max-width: 460px;
-  margin: 0 auto;
-}
-
-.tile {
-  aspect-ratio: 1 / 1;
-  border: 1px solid #d1d5db;
-  border-radius: 16px;
-  background: white;
-  font-size: 40px;
-  font-weight: 700;
-  color: #174236;
-  cursor: pointer;
-  transition: 0.15s;
-}
-
-.tile:hover:not(:disabled) {
-  border-color: #2f5d50;
-  transform: translateY(-3px);
-}
-
-.tile.active {
-  background: #2f5d50;
-  color: white;
-  border-color: #174236;
-  transform: scale(1.05);
-}
-
-.tile.dead {
-  opacity: 0.5;
-}
-</style>

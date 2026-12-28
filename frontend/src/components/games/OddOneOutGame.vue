@@ -40,7 +40,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { characters } from '../../data/characters'
 import { sample, shuffle } from '../../utils/random'
 
@@ -133,120 +133,11 @@ function nextRound() {
   round.value = makeRound()
   picked.value = null
 }
+
+const props = defineProps({ gameId: { type: String, default: '' } })
+const emit = defineEmits(['mark-complete'])
+
+
+
+watch(score, (value) => { if (props.gameId && value > 0) emit('mark-complete', value) })
 </script>
-
-<style scoped>
-.hud {
-  display: flex;
-  gap: 12px;
-  margin-bottom: 22px;
-  flex-wrap: wrap;
-}
-
-.hud-item {
-  display: flex;
-  flex-direction: column;
-  padding: 8px 16px;
-  border-radius: 12px;
-  background: #f0f7f4;
-}
-
-.hud-item span {
-  font-size: 12px;
-  color: #6b7280;
-}
-
-.hud-item strong {
-  font-size: 18px;
-  color: #2f5d50;
-}
-
-.prompt {
-  text-align: center;
-  color: #6b7280;
-  margin: 0 0 22px;
-  font-size: 18px;
-}
-
-.options {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 14px;
-  max-width: 520px;
-  margin: 0 auto;
-}
-
-.option {
-  aspect-ratio: 1 / 1;
-  border: 1px solid #d1d5db;
-  border-radius: 16px;
-  background: white;
-  font-size: 40px;
-  font-weight: 700;
-  color: #174236;
-  cursor: pointer;
-  transition: 0.15s;
-}
-
-.option:hover:not(:disabled) {
-  border-color: #2f5d50;
-  transform: translateY(-3px);
-}
-
-.option.correct {
-  background: #dcfce7;
-  border-color: #16a34a;
-  color: #166534;
-}
-
-.option.wrong {
-  background: #fee2e2;
-  border-color: #dc2626;
-  color: #991b1b;
-}
-
-.option.dimmed {
-  opacity: 0.5;
-}
-
-.footer {
-  margin-top: 22px;
-  min-height: 48px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-}
-
-.feedback {
-  margin: 0;
-  font-size: 16px;
-  color: #dc2626;
-  text-align: center;
-}
-
-.feedback.ok {
-  color: #16a34a;
-}
-
-.next {
-  padding: 10px 22px;
-  border: none;
-  border-radius: 12px;
-  background: #2f5d50;
-  color: white;
-  font-size: 15px;
-  cursor: pointer;
-  transition: 0.2s;
-}
-
-.next:hover {
-  background: #174236;
-}
-
-@media (max-width: 640px) {
-  .options {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-</style>

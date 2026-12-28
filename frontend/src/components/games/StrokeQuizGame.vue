@@ -8,13 +8,18 @@
     :build-options="buildOptions"
     :format-option="(v) => `${v} 画`"
     option-kind="text"
+    @mark-complete="onComplete"
   />
 </template>
 
-<script setup>
-import QuizGame from './QuizGame.vue'
+<script setup>import QuizGame from '../QuizGame.vue'
+
+const emit = defineEmits(['mark-complete'])
+defineProps({ gameId: { type: String, default: '' } })
+const onComplete = (score) => emit('mark-complete', score)
 import { characters } from '../../data/characters'
 import { shuffle } from '../../utils/random'
+
 
 // 笔画数取值少，直接在正确答案附近生成相近数字作为干扰项。
 function buildOptions(item, answer) {

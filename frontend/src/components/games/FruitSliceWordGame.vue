@@ -47,7 +47,7 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { allVocabulary } from '../../data/addedGameData'
 import { distractors, sample, shuffle } from '../../utils/random'
 
@@ -266,147 +266,11 @@ onBeforeUnmount(() => {
     canvas.removeEventListener('pointerdown', handlePointer)
   }
 })
+
+const props = defineProps({ gameId: { type: String, default: '' } })
+const emit = defineEmits(['mark-complete'])
+
+
+
+watch(gameOver, v => { if (props.gameId && v && score.value > 0) emit('mark-complete', score.value) })
 </script>
-
-<style scoped>
-.fruit-game {
-  display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
-  gap: 18px;
-}
-
-.panel {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.score-card,
-.target-card,
-.voice {
-  padding: 16px;
-  border: 1px solid #e5e7eb;
-  border-radius: 16px;
-  background: #f9fafb;
-}
-
-.score-card span,
-.target-card span,
-.voice span {
-  display: block;
-  color: #6b7280;
-  font-size: 13px;
-}
-
-.score-card strong,
-.target-card strong {
-  display: block;
-  margin: 6px 0;
-  color: #174236;
-  font-size: 32px;
-}
-
-.score-card small,
-.target-card small {
-  color: #6b7280;
-  line-height: 1.5;
-}
-
-.controls,
-.voice {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.voice span {
-  flex-basis: 100%;
-}
-
-.controls button,
-.voice button,
-.modal button {
-  padding: 10px 14px;
-  border: 1px solid #d1d5db;
-  border-radius: 12px;
-  background: white;
-  color: #374151;
-  cursor: pointer;
-}
-
-.controls button:first-child,
-.voice button.active,
-.modal button {
-  border-color: #2f5d50;
-  background: #2f5d50;
-  color: white;
-}
-
-.misses {
-  margin: 0;
-  color: #6b7280;
-}
-
-.canvas-wrap {
-  position: relative;
-}
-
-.game-canvas {
-  display: block;
-  width: 100%;
-  aspect-ratio: 760 / 520;
-  border: 1px solid #d1d5db;
-  border-radius: 18px;
-  cursor: crosshair;
-}
-
-.feedback {
-  grid-column: 1 / -1;
-  min-height: 24px;
-  margin: 0;
-  color: #6b7280;
-  text-align: center;
-}
-
-.feedback.ok {
-  color: #16a34a;
-}
-
-.feedback.bad {
-  color: #dc2626;
-}
-
-.overlay {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 18px;
-  background: rgba(15, 23, 42, 0.54);
-}
-
-.modal {
-  width: min(340px, calc(100% - 32px));
-  padding: 26px;
-  border-radius: 18px;
-  background: white;
-  text-align: center;
-  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.2);
-}
-
-.modal h3 {
-  margin: 0 0 10px;
-  color: #174236;
-}
-
-.modal p {
-  margin: 0 0 16px;
-  color: #4b5563;
-}
-
-@media (max-width: 820px) {
-  .fruit-game {
-    grid-template-columns: 1fr;
-  }
-}
-</style>

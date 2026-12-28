@@ -1,415 +1,271 @@
+<script setup>
+import { computed, nextTick, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { videoLessons } from '../data/videoLessons'
+
+const route = useRoute()
+const router = useRouter()
+const keyword = ref('')
+const selectedLesson = ref(null)
+const stageRef = ref(null)
+const lessons = videoLessons
+const filteredLessons = computed(() => {
+  const needle = keyword.value.trim().toLowerCase()
+  if (!needle) return lessons
+  return lessons.filter((item) => [item.title, item.targetText, item.type, item.level, item.aiTool, item.meaning, item.videoUrl ? '已生成 可播放' : '制作脚本 未生成 分镜', ...item.keywords].join(' ').toLowerCase().includes(needle))
+})
+const activeId = computed(() => (route.query.lesson && lessons.some((lesson) => String(lesson.id) === String(route.query.lesson)) ? Number(route.query.lesson) : null))
+const selected = computed(() => lessons.find((lesson) => lesson.id === activeId.value))
+const clipTotal = computed(() => lessons.reduce((count, lesson) => count + Number.parseInt(lesson.duration) || 0, 0))
+const scriptCount = computed(() => lessons.reduce((count, lesson) => count + lesson.script.length, 0))
+const choose = (lesson) => { selectedLesson.value = lesson; router.replace({ query: { ...route.query, lesson: lesson.id } }) }
+const clearSearch = () => { keyword.value = '' }
+watch(activeId, (id) => {
+  if (!id) { selectedLesson.value = null; return }
+  selectedLesson.value = lessons.find((lesson) => lesson.id === id) || null
+}, { immediate: true })
+watch(filteredLessons, (items) => {
+  if (selectedLesson.value && !items.some((item) => item.id === selectedLesson.value.id)) {
+    selectedLesson.value = items[0] || null
+  }
+})
+async function focusStage() {
+  await nextTick()
+  stageRef.value?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+}
+const copyState = ref('')
+async function copyText(text, label) {
+  try {
+    if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text)
+    else {
+      const temp = document.createElement('textarea'); temp.value = text; temp.setAttribute('readonly', ''); document.body.appendChild(temp); temp.select(); if (!document.execCommand('copy')) throw new Error('copy'); temp.remove()
+    }
+    copyState.value = label
+  } catch { copyState.value = '复制未成功，请手动选中文字复制。' }
+}
+</script>
+
 <template>
-  <div ref="pageRoot" class="library">
-    <header class="page-hero">
-      <div class="hero-copy">
-        <span class="eyebrow">Video Library</span>
-        <div>
-          <h1>AIGC 国际中文短视频教学资源库</h1>
-          <p>面向汉字、词语与文化点的 AIGC 脚本、分镜、短视频和教学任务管理平台。</p>
+  <div class="library-page">
+    <div class="wrap page-mast library-mast">
+      <div>
+        <span class="kicker">中文短视频 · 脚本与教学手帖</span>
+        <h1>从一个字，走进一段画面。</h1>
+        <p class="lede">三份教学短视频脚本。先看教学目标，再把画面与练习讲清楚。</p>
+      </div>
+      <ul class="mast-stats library-stats" aria-label="视频资源统计">
+        <li><strong>{{ lessons.length }}</strong><span>套脚本</span></li>
+        <li><strong>{{ clipTotal }}</strong><span>秒设计时长</span></li>
+        <li><strong>{{ scriptCount }}</strong><span>条分镜提示</span></li>
+      </ul>
+    </div>
+
+    <div class="wrap library-contents">
+      <div class="chapter">
+        <h2 id="clips-title"><span class="chapter-number">02</span> 视频与脚本</h2>
+        <span class="aside">从主题开始选一篇</span>
+      </div>
+      <div class="finder video-finder">
+        <label class="finder-search">
+          <span class="sr-only">搜索视频脚本</span>
+          <span aria-hidden="true" class="finder-icon">⌕</span>
+          <input v-model="keyword" type="search" placeholder="搜汉字、等级、关键词或标题…" autocomplete="off" />
+        </label>
+        <div class="finder-result" role="status" aria-live="polite">
+          <span>可见 {{ filteredLessons.length }} / {{ lessons.length }} 套</span>
+          <button v-if="keyword" type="button" class="video-clear" @click="clearSearch">清空搜索</button>
+        </div>
+      </div>
+
+      <div class="video-grid">
+        <article v-for="lesson in filteredLessons" :key="lesson.id" class="clip">
+          <button type="button" class="clip-cover" :class="{ active: selected?.id === lesson.id }" :aria-pressed="selected?.id === lesson.id" :aria-label="`查看脚本：${lesson.title}`" @click="choose(lesson)">
+            <img :src="lesson.cover" :alt="`“${lesson.targetText}”教学脚本配图`" />
+            <span class="clip-index">0{{ lesson.id }}</span>
+            <span class="clip-target" aria-hidden="true">{{ lesson.targetText }}</span>
+            <span class="clip-duration">{{ lesson.duration }}</span>
+          </button>
+          <div class="clip-body">
+            <div class="clip-labels"><span>{{ lesson.type }}</span><span>{{ lesson.level }}</span><span :class="['clip-state', { ready: lesson.videoUrl }]">{{ lesson.videoUrl ? '可播放' : '脚本' }}</span></div>
+            <h3>{{ lesson.title }}</h3>
+            <p>{{ lesson.teachingGoal }}</p>
+            <div class="clip-note"><span>{{ lesson.script.length }} 条分镜</span><span>{{ lesson.tasks.length }} 项课后任务</span></div>
+            <button type="button" class="clip-open" @click="choose(lesson); focusStage()">
+              {{ selected?.id === lesson.id ? '查看这份手帖' : '展开教学手帖' }} <span aria-hidden="true">↗</span>
+            </button>
+          </div>
+        </article>
+      </div>
+
+      <div v-if="!filteredLessons.length" class="video-none">
+        <p>没有找到符合条件的手帖。</p>
+        <button type="button" class="btn btn-primary" @click="clearSearch">查看全部三套</button>
+      </div>
+
+      <section v-if="selected" ref="stageRef" :key="selected.id" class="lesson-paper" aria-labelledby="lesson-title">
+        <div class="lesson-paper-top">
+          <div class="lesson-seal" aria-hidden="true">{{ selected.targetText }}</div>
+          <div>
+            <span class="lesson-no">手帖 0{{ selected.id }} / {{ selected.type }} · {{ selected.level }}</span>
+            <h2 id="lesson-title">{{ selected.title }}</h2>
+            <p>{{ selected.meaning }}</p>
+          </div>
+          <button type="button" class="lesson-close" aria-label="收起视频手帖" @click="router.replace({ query: { ...route.query, lesson: undefined } })">收起 ↑</button>
         </div>
 
-        <div class="hero-stats">
-          <div v-for="item in heroMetrics" :key="item.label">
-            <strong>{{ item.value }}</strong>
-            <span>{{ item.label }}</span>
+        <div class="lesson-media">
+          <video v-if="selected.videoUrl" class="lesson-video" controls playsinline preload="metadata" :poster="selected.cover" :src="selected.videoUrl" :aria-label="selected.title"></video>
+          <div v-else class="lesson-placeholder">
+            <span>{{ selected.duration }} · 脚本预览</span>
+            <strong>{{ selected.targetText }}</strong>
+            <h3>短视频尚未生成</h3>
+            <p>这里展示的是分镜和旁白。生成视频后，可以用播放器边看边练。</p>
           </div>
         </div>
-      </div>
 
-      <div class="video-reel" aria-hidden="true">
-        <div v-for="item in lessons.slice(0, 3)" :key="item.id" class="reel-frame">
-          <img :src="item.cover" :alt="item.title" />
-          <span>{{ item.targetText }}</span>
-          <p>{{ item.duration }}</p>
-        </div>
-      </div>
-    </header>
-
-    <main class="main">
-      <section class="toolbar">
-        <div>
-          <span class="eyebrow">Search</span>
-          <h2>短视频资源检索</h2>
-          <p>可按汉字、词语、标题、等级、AIGC 工具或关键词搜索</p>
+        <div class="lesson-info-grid">
+          <div class="lesson-info"><h3>这一课的目标</h3><p>{{ selected.teachingGoal }}</p></div>
+          <div class="lesson-info"><h3>制作方式</h3><p>{{ selected.aiTool }}</p><p class="lesson-note">本资源是一份脚本，不是已生成的教学成片。生成前请试讲，并核对字形、读音和示例是否符合你的学生。</p></div>
         </div>
 
-        <label class="search-box">
-          <span>⌕</span>
-          <input v-model="keyword" type="text" placeholder="例如：明、休、你好、初级、数字人" />
-        </label>
+        <div class="lesson-columns">
+          <section class="lesson-section">
+            <div class="lesson-subhead"><h3>分镜与旁白</h3><button type="button" @click="copyText(selected.script.join('\n'), '已复制分镜')">复制分镜</button></div>
+            <ol class="script-list"><li v-for="line in selected.script" :key="line">{{ line }}</li></ol>
+          </section>
+          <div class="lesson-side">
+            <section class="lesson-section practice">
+              <div class="lesson-subhead"><h3>课后试一试</h3><span>{{ selected.tasks.length }} 题</span></div>
+              <ul><li v-for="(task, index) in selected.tasks" :key="task"><span>0{{ index + 1 }}</span><p>{{ task }}</p></li></ul>
+            </section>
+            <section class="lesson-section keywords">
+              <h3>本课关键词</h3>
+              <div class="lesson-tags"><span v-for="tag in selected.keywords" :key="tag">{{ tag }}</span></div>
+            </section>
+          </div>
+        </div>
+
+        <section class="prompt-box">
+          <div class="lesson-subhead"><h3>视频生成提示词</h3><button type="button" @click="copyText(selected.prompt, '已复制提示词')">复制提示词</button></div>
+          <p>{{ selected.prompt }}</p>
+          <span class="sr-only" role="status" aria-live="polite">{{ copyState }}</span>
+        </section>
+        <p class="copy-message" role="status" aria-live="polite">{{ copyState }}</p>
       </section>
-
-      <section class="layout">
-        <aside class="left-panel">
-          <VideoLessonCard
-            v-for="item in filteredLessons"
-            :key="item.id"
-            :lesson="item"
-            :is-active="selectedLesson?.id === item.id"
-            @select="selectLesson"
-          />
-
-          <div v-if="filteredLessons.length === 0" class="no-result">没有找到相关短视频资源</div>
-        </aside>
-
-        <VideoLessonDetail :lesson="selectedLesson" />
-      </section>
-    </main>
+    </div>
   </div>
 </template>
 
-<script setup>
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { gsap } from 'gsap'
-import { videoLessons } from '../data/videoLessons'
-import VideoLessonCard from '../components/VideoLessonCard.vue'
-import VideoLessonDetail from '../components/VideoLessonDetail.vue'
-
-const keyword = ref('')
-const lessons = ref(videoLessons)
-const selectedLesson = ref(videoLessons[0])
-const pageRoot = ref(null)
-
-const filteredLessons = computed(() => {
-  const value = keyword.value.trim().toLowerCase()
-
-  if (!value) {
-    return lessons.value
-  }
-
-  return lessons.value.filter((item) => {
-    return (
-      item.title.includes(value) ||
-      item.targetText.includes(value) ||
-      item.type.includes(value) ||
-      item.level.includes(value) ||
-      item.aiTool.toLowerCase().includes(value) ||
-      item.keywords.some((keyword) => keyword.toLowerCase().includes(value))
-    )
-  })
-})
-
-const totalKeywords = computed(() => {
-  const list = lessons.value.flatMap((item) => item.keywords)
-  return new Set(list).size
-})
-
-const totalTasks = computed(() => {
-  return lessons.value.reduce((total, item) => total + item.tasks.length, 0)
-})
-const heroMetrics = computed(() => [
-  { value: lessons.value.length, label: '短视频' },
-  { value: totalKeywords.value, label: '关键词' },
-  { value: totalTasks.value, label: '教学任务' },
-])
-
-let animationContext
-
-function selectLesson(item) {
-  selectedLesson.value = item
-}
-
-function hasReducedMotion() {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
-}
-
-watch(filteredLessons, (items) => {
-  if (items.some((item) => item.id === selectedLesson.value?.id)) {
-    return
-  }
-
-  selectedLesson.value = items[0] ?? null
-})
-
-watch(selectedLesson, async () => {
-  if (hasReducedMotion()) {
-    return
-  }
-
-  await nextTick()
-  gsap.from('.detail-panel', { y: 18, opacity: 0, duration: 0.42, ease: 'power3.out' })
-})
-
-onMounted(() => {
-  if (hasReducedMotion()) {
-    return
-  }
-
-  animationContext = gsap.context(() => {
-    const timeline = gsap.timeline({ defaults: { ease: 'power3.out' } })
-
-    timeline
-      .from('.hero-copy > *', { y: 26, opacity: 0, duration: 0.72, stagger: 0.08 })
-      .from('.reel-frame', { y: 28, opacity: 0, duration: 0.68, stagger: 0.08 }, '-=0.42')
-      .from('.toolbar', { y: 22, opacity: 0, duration: 0.55 }, '-=0.16')
-      .from('.left-panel > *', { y: 20, opacity: 0, duration: 0.48, stagger: 0.07 }, '-=0.18')
-      .from('.detail-panel', { y: 24, opacity: 0, duration: 0.58 }, '-=0.24')
-  }, pageRoot.value)
-})
-
-onUnmounted(() => {
-  animationContext?.revert()
-})
-</script>
-
 <style scoped>
-.library {
-  position: relative;
-  z-index: 1;
+.library-page { padding-bottom: 16px; }
+.page-mast { align-items: center; }
+.library-stats { gap: 24px; }
+.library-stats li { padding-left: 24px; min-width: 77px; }
+.library-stats li:first-child { border-left: 0; padding-left: 0; }
+.library-stats strong { font-size: 35px; }
+.library-contents { margin-top: 25px; }
+.chapter-number { padding-right: 12px; color: var(--cinnabar); font: 600 13px var(--font-sans); letter-spacing: .1em; }
+.finder { justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-bottom: 18px; }
+.finder-search { display: inline-flex; align-items: center; gap: 10px; flex: 1 1 270px; max-width: 385px; height: 42px; padding: 0 15px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 3px; color: var(--ink-soft); }
+.finder-search:focus-within { border-color: var(--pine); }
+.finder-icon { font-size: 23px; line-height: 1; }
+.finder-search input { width: 100%; min-width: 0; padding: 0; background: transparent; border: 0; outline: none; color: var(--ink); font-size: 14px; }
+.finder-search input::placeholder { color: var(--ink-faint); opacity: 1; }
+.finder-result { display: flex; align-items: center; gap: 14px; color: var(--ink-soft); font-size: 13px; }
+.video-clear { border: 0; padding: 6px 4px; background: transparent; color: var(--pine); cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
+.video-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.clip { min-width: 0; display: flex; flex-direction: column; background: var(--sheet); border: 1px solid var(--rule); border-radius: 2px; overflow: hidden; transition: transform .18s, box-shadow .18s; }
+.clip:hover { box-shadow: 0 12px 26px #1e2b2514; }
+.clip-cover { position: relative; display: block; width: 100%; border: 0; background: #e6e0cf; padding: 0; text-align: left; cursor: pointer; aspect-ratio: 16 / 6.3; overflow: hidden; }
+.clip-cover img { display: block; width: 100%; height: auto; object-fit: cover; transition: transform .3s; }
+.clip-cover:hover img { transform: scale(1.035); }
+.clip-cover.active { outline: 2px solid var(--cinnabar); outline-offset: -2px; }
+.clip-index { position: absolute; top: 14px; left: 18px; padding: 4px 8px; background: #fbfaf6e8; color: var(--ink-soft); font: 600 11px/1.3 var(--font-sans); letter-spacing: .12em; }
+.clip-target { position: absolute; bottom: -9px; right: 19px; font: 500 clamp(76px, 10vw, 108px) / 1.2 var(--font-kai); color: #fbfaf6e6; text-shadow: 0 5px 16px #00000036; }
+.clip-duration { position: absolute; right: 11px; top: 11px; padding: 3px 7px; background: #fbfaf6f0; color: var(--ink); font-size: 12px; }
+.clip-body { min-width: 0; display: flex; flex-direction: column; flex: 1; gap: 12px; padding: 17px 21px 18px; }
+.clip-labels { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: var(--cinnabar); font-size: 11px; font-weight: 600; letter-spacing: .02em; }
+.clip-labels > span + span { border-left: 1px solid var(--rule); padding-left: 9px; }
+.clip-labels .clip-state { color: var(--ink-soft); }
+.clip-labels .clip-state.ready { color: var(--good); }
+.clip h3 { font-size: 21px; line-height: 1.55; }
+.clip-body > p { color: var(--ink-soft); font-size: 14px; line-height: 1.85; flex: 1; }
+.clip-note { display: flex; gap: 15px; font-size: 12px; color: var(--ink-faint); }
+.clip-open { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 3px; padding: 12px 0 0; border: 0; border-top: 1px solid var(--rule); background: transparent; color: var(--pine); font-size: 13px; font-weight: 700; text-align: left; cursor: pointer; }
+.clip-open > span { font: 500 21px var(--font-sans); transition: transform .15s; }
+.clip-open:hover > span { transform: translate(2px, -2px); }
+.video-none { display: flex; flex-direction: column; align-items: center; gap: 15px; padding: 37px 16px; background: var(--sheet); border: 1px solid var(--rule); color: var(--ink-soft); }
+.lesson-paper { margin-top: 28px; background: var(--sheet); border: 1px solid var(--rule); border-top: 3px solid var(--pine); border-radius: 2px; scroll-margin-top: 18px; overflow: hidden; animation: show-sheet .22s ease-out; }
+@keyframes show-sheet { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+.lesson-paper-top { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; padding: 24px 26px; background: linear-gradient(110deg, #f0edde, #fbfaf6 64%); border-bottom: 1px dashed var(--rule); }
+.lesson-seal { display: grid; place-items: center; width: 78px; height: 84px; flex-shrink: 0; border: 1px solid #bcae91; background: var(--sheet); outline: 1px dashed #c7bca9; outline-offset: 3px; font: 500 52px / 1 var(--font-kai); }
+.lesson-paper-top > div:nth-child(2) { flex: 1; min-width: 220px; }
+.lesson-no { display: block; color: var(--cinnabar); font-size: 11px; font-weight: 600; letter-spacing: .05em; margin-bottom: 6px; }
+.lesson-paper-top h2 { font-size: clamp(22px, 3vw, 30px); letter-spacing: .04em; }
+.lesson-paper-top p { margin-top: 7px; color: var(--ink-soft); font-size: 14px; }
+.lesson-close { align-self: flex-start; background: transparent; border: 0; padding: 4px; cursor: pointer; color: var(--pine); font-size: 12px; }
+.lesson-close:hover { text-decoration: underline; }
+.lesson-media { margin: 26px 26px 0; }
+.lesson-video, .lesson-placeholder { width: 100%; display: block; aspect-ratio: 16 / 9; max-height: 540px; border: 1px solid #cac4b1; background: #233c32; border-radius: 2px; object-fit: contain; }
+.lesson-placeholder { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; gap: 10px; color: #efe9d3; background: radial-gradient(ellipse at 50% 120%, #39574d, #1e392d); overflow: hidden; }
+.lesson-placeholder::before { content: ''; position: absolute; inset: 14px; border: 1px solid #f4eed026; pointer-events: none; }
+.lesson-placeholder::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(116deg, transparent 0 26px, #ffffff08 27px 28px, transparent 29px 69px); }
+.lesson-placeholder > * { position: relative; z-index: 1; }
+.lesson-placeholder > span { font-size: 11px; border: 1px solid #ebe4c566; padding: 3px 9px; letter-spacing: .1em; }
+.lesson-placeholder strong { font: 400 clamp(70px, 11vw, 110px) / 1.1 var(--font-kai); color: #f4ebcb; text-shadow: 0 8px 24px #0003; }
+.lesson-placeholder h3 { color: #fff6de; font-size: 21px; letter-spacing: .09em; }
+.lesson-placeholder p { max-width: 420px; font-size: 12px; color: #d5e0d7; line-height: 1.75; }
+.lesson-info-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 22px 26px 0; }
+.lesson-info { padding: 18px 19px; background: #f4f0e3; border: 1px solid var(--rule); }
+.lesson-info h3, .lesson-section h3, .prompt-box h3 { font-size: 17px; margin-bottom: 10px; }
+.lesson-info p { font-size: 14px; line-height: 1.85; color: var(--ink-soft); }
+.lesson-info .lesson-note { margin-top: 9px; font-size: 12px; color: var(--ink-faint); }
+.lesson-columns { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); gap: 28px; padding: 25px 26px; }
+.lesson-subhead { display: flex; justify-content: space-between; align-items: center; gap: 15px; margin-bottom: 12px; }
+.lesson-subhead h3 { margin-bottom: 0; }
+.lesson-subhead > button { border: 0; background: transparent; color: var(--pine); font-size: 12px; padding: 4px 0 4px 9px; border-left: 1px solid var(--rule); cursor: pointer; }
+.lesson-subhead > button:hover { text-decoration: underline; }
+.lesson-subhead > span { color: var(--ink-soft); font-size: 12px; }
+.script-list { margin: 0; padding: 0; counter-reset: step; display: flex; flex-direction: column; gap: 10px; }
+.script-list li { position: relative; list-style: none; padding: 9px 12px 9px 41px; border-bottom: 1px dashed var(--rule); color: var(--ink-soft); font-size: 14px; line-height: 1.9; }
+.script-list li::before { counter-increment: step; content: counter(step, decimal-leading-zero); position: absolute; left: 0; top: 12px; color: var(--cinnabar); font: 600 11px var(--font-sans); }
+.lesson-side { display: flex; flex-direction: column; gap: 20px; }
+.practice { padding: 17px 17px 13px; background: #f3efe2; border-top: 2px solid var(--pine); }
+.practice ul { padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; }
+.practice li { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 1.75; color: var(--ink-soft); }
+.practice li > span { font: 600 10px / 2.4 var(--font-sans); color: var(--cinnabar); }
+.lesson-tags { display: flex; flex-wrap: wrap; gap: 7px; }
+.lesson-tags span { border: 1px solid #cbd2c2; padding: 3px 9px; color: var(--pine); background: #eaf0e5; font-size: 12px; border-radius: 2px; }
+.prompt-box { padding: 23px 26px 25px; background: #eeeadc; border-top: 1px solid var(--rule); }
+.prompt-box > p { max-width: 960px; margin-left: 15px; padding-left: 14px; border-left: 2px solid var(--cinnabar); color: var(--ink-soft); font-size: 14px; line-height: 1.95; }
+.copy-message { padding: 0 24px 13px; text-align: right; font-size: 12px; min-height: 24px; color: var(--pine); background: #eeeadc; }
+.copy-message:empty { display: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (hover: hover) { .clip:hover { transform: translateY(-3px); } }
+@media (max-width: 950px) {
+  .video-grid { gap: 14px; }
+  .clip-body { padding: 16px; }
+  .clip h3 { font-size: 18px; }
+  .lesson-columns { grid-template-columns: 1fr; gap: 18px; }
+  .lesson-media, .lesson-info-grid, .lesson-columns, .prompt-box { margin-left: 20px; margin-right: 20px; }
+  .lesson-columns, .prompt-box { padding-left: 0; padding-right: 0; }
+  .copy-message { padding-left: 20px; padding-right: 20px; }
 }
-
-.page-hero {
-  max-width: 1180px;
-  margin: 26px auto 0;
-  padding: 38px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 430px;
-  gap: 24px;
-  align-items: center;
-  border: 1px solid rgba(25, 52, 48, 0.12);
-  border-radius: 8px;
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.94), rgba(247, 241, 232, 0.88)),
-    #ffffff;
-  box-shadow: 0 26px 70px rgba(23, 33, 29, 0.12);
+@media (max-width: 760px) {
+  .library-stats { gap: 14px; }
+  .library-stats li { padding-left: 14px; min-width: auto; }
+  .library-stats strong { font-size: 28px; }
+  .video-grid { grid-template-columns: 1fr; }
+  .clip-cover { aspect-ratio: 16 / 7; }
+  .lesson-paper { margin-top: 20px; }
+  .lesson-paper-top { padding: 18px; gap: 15px; }
+  .lesson-paper-top > div:nth-child(2) { min-width: 175px; }
+  .lesson-info-grid { grid-template-columns: 1fr; gap: 12px; }
+  .lesson-media { margin-top: 18px; }
+  .lesson-placeholder { gap: 7px; padding: 12px; }
+  .lesson-placeholder h3 { font-size: 17px; }
+  .lesson-placeholder p { font-size: 11px; }
+  .lesson-columns { padding-top: 19px; padding-bottom: 19px; }
 }
-
-.hero-copy {
-  display: grid;
-  gap: 22px;
-}
-
-.eyebrow {
-  color: #8c1e22;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.page-hero h1 {
-  margin: 0;
-  color: #13251f;
-  font-size: clamp(34px, 4.5vw, 54px);
-  font-weight: 900;
-  letter-spacing: 0;
-  line-height: 1.08;
-}
-
-.page-hero p {
-  max-width: 660px;
-  margin: 14px 0 0;
-  color: #52605a;
-  font-size: 18px;
-  line-height: 1.8;
-}
-
-.hero-stats {
-  display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.hero-stats div {
-  min-width: 104px;
-  padding: 14px 16px;
-  border: 1px solid rgba(25, 52, 48, 0.12);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.68);
-}
-
-.hero-stats strong {
-  display: block;
-  color: #173f38;
-  font-size: 28px;
-  font-weight: 900;
-  line-height: 1;
-}
-
-.hero-stats span {
-  display: block;
-  margin-top: 6px;
-  color: #6b756f;
-  font-size: 13px;
-}
-
-.video-reel {
-  display: grid;
-  gap: 14px;
-  perspective: 900px;
-}
-
-.reel-frame {
-  position: relative;
-  min-height: 112px;
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  border-radius: 8px;
-  background: #13251f;
-  box-shadow: 0 20px 46px rgba(23, 33, 29, 0.18);
-}
-
-.reel-frame:nth-child(2) {
-  transform: translateX(-18px);
-}
-
-.reel-frame:nth-child(3) {
-  transform: translateX(22px);
-}
-
-.reel-frame img {
-  width: 100%;
-  height: 132px;
-  display: block;
-  object-fit: cover;
-  opacity: 0.78;
-}
-
-.reel-frame span {
-  position: absolute;
-  left: 18px;
-  bottom: 16px;
-  color: white;
-  font-size: 46px;
-  font-weight: 900;
-  line-height: 1;
-  text-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-}
-
-.reel-frame p {
-  position: absolute;
-  right: 16px;
-  bottom: 18px;
-  margin: 0;
-  padding: 5px 9px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.86);
-  color: #173f38;
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.main {
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 30px 24px 50px;
-}
-
-.toolbar {
-  display: flex;
-  justify-content: space-between;
-  gap: 20px;
-  align-items: center;
-  margin-bottom: 24px;
-  padding: 22px;
-  border: 1px solid rgba(25, 52, 48, 0.12);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.84);
-  box-shadow: 0 16px 42px rgba(23, 33, 29, 0.08);
-}
-
-.toolbar h2 {
-  margin: 4px 0 6px;
-  color: #13251f;
-  font-size: 26px;
-  font-weight: 900;
-}
-
-.toolbar p {
-  margin: 0;
-  color: #65716b;
-  line-height: 1.7;
-}
-
-.search-box {
-  display: flex;
-  align-items: center;
-  width: 420px;
-  max-width: 100%;
-  padding: 0 16px;
-  border: 1px solid rgba(25, 52, 48, 0.16);
-  border-radius: 8px;
-  background: white;
-  color: #8c1e22;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.42);
-}
-
-.search-box span {
-  font-size: 24px;
-  line-height: 1;
-}
-
-.toolbar input {
-  width: 100%;
-  padding: 14px 0 14px 10px;
-  border: 0;
-  background: transparent;
-  color: #13251f;
-  font-size: 15px;
-  outline: none;
-}
-
-.search-box:focus-within {
-  border-color: #173f38;
-  box-shadow: 0 0 0 4px rgba(23, 63, 56, 0.1);
-}
-
-.layout {
-  display: grid;
-  grid-template-columns: 370px 1fr;
-  gap: 24px;
-  align-items: start;
-}
-
-.left-panel {
-  display: grid;
-  gap: 16px;
-}
-
-.no-result {
-  padding: 24px;
-  background: white;
-  border-radius: 8px;
-  color: #6b7280;
-  text-align: center;
-}
-
-@media (max-width: 1080px) {
-  .page-hero {
-    grid-template-columns: 1fr;
-  }
-
-  .video-reel {
-    grid-template-columns: repeat(3, 1fr);
-  }
-
-  .reel-frame:nth-child(2),
-  .reel-frame:nth-child(3) {
-    transform: none;
-  }
-}
-
-@media (max-width: 900px) {
-  .page-hero {
-    margin: 18px 16px 0;
-    padding: 24px;
-  }
-
-  .toolbar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .search-box {
-    width: 100%;
-  }
-
-  .layout {
-    grid-template-columns: 1fr;
-  }
-
-  .video-reel {
-    grid-template-columns: 1fr;
-  }
-}
+@media (prefers-reduced-motion: reduce) { .lesson-paper { animation: none; } }
 </style>

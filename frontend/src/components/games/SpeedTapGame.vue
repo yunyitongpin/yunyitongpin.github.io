@@ -40,7 +40,7 @@
 </template>
 
 <script setup>
-import { onUnmounted, ref } from 'vue'
+import { onUnmounted, ref, watch } from 'vue'
 import { characters } from '../../data/characters'
 import { sample, shuffle } from '../../utils/random'
 
@@ -93,103 +93,11 @@ function tap(tile) {
 }
 
 onUnmounted(() => clearInterval(timer))
+
+const props = defineProps({ gameId: { type: String, default: '' } })
+const emit = defineEmits(['mark-complete'])
+
+
+
+watch(running, (v) => { if (props.gameId && !v && score.value > 0) emit('mark-complete', score.value) })
 </script>
-
-<style scoped>
-.hud {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 16px;
-  flex-wrap: wrap;
-}
-
-.hud-item {
-  display: flex;
-  flex-direction: column;
-  padding: 8px 16px;
-  border-radius: 12px;
-  background: #f0f7f4;
-}
-
-.hud-item span {
-  font-size: 12px;
-  color: #6b7280;
-}
-
-.hud-item strong {
-  font-size: 18px;
-  color: #2f5d50;
-}
-
-.reset {
-  margin-left: auto;
-  padding: 10px 18px;
-  border: none;
-  border-radius: 12px;
-  background: #2f5d50;
-  color: white;
-  font-size: 14px;
-  cursor: pointer;
-  transition: 0.2s;
-}
-
-.reset:hover {
-  background: #174236;
-}
-
-.target {
-  text-align: center;
-  color: #6b7280;
-  margin: 0 0 16px;
-  font-size: 18px;
-}
-
-.target b {
-  color: #174236;
-  font-size: 24px;
-}
-
-.win-banner {
-  margin-bottom: 16px;
-  padding: 14px 18px;
-  border-radius: 14px;
-  background: #fef3c7;
-  color: #92400e;
-  text-align: center;
-}
-
-.board {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
-}
-
-.tile {
-  aspect-ratio: 1 / 1;
-  border: 1px solid #e5e7eb;
-  border-radius: 16px;
-  background: white;
-  font-size: 34px;
-  font-weight: 700;
-  color: #174236;
-  cursor: pointer;
-  transition: 0.12s;
-}
-
-.tile:hover:not(:disabled) {
-  border-color: #2f5d50;
-  transform: translateY(-3px);
-}
-
-.tile:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-@media (max-width: 640px) {
-  .board {
-    grid-template-columns: repeat(3, 1fr);
-  }
-}
-</style>

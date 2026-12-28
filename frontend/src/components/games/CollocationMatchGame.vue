@@ -59,9 +59,10 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { collocationTopics } from '../../data/addedGameData'
 import { shuffle } from '../../utils/random'
+
 
 const topicOptions = Object.entries(collocationTopics).map(([key, value]) => ({
   key,
@@ -140,148 +141,13 @@ function tryMatch() {
 }
 
 initGame()
+
+const props = defineProps({ gameId: { type: String, default: '' } })
+const emit = defineEmits(['mark-complete'])
+watch(winFlag, (v) => { if (props.gameId && v) emit('mark-complete', score.value) })
+
+
+
+
+// 由 QuizGame 在完成实际题目后回报得分。
 </script>
-
-<style scoped>
-.collocation-game {
-  position: relative;
-}
-
-.topbar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 20px;
-  flex-wrap: wrap;
-}
-
-.topbar label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #4b5563;
-}
-
-.topbar select {
-  height: 40px;
-  padding: 0 12px;
-  border: 1px solid #d1d5db;
-  border-radius: 10px;
-  background: white;
-  color: #1f2937;
-}
-
-.score {
-  padding: 9px 14px;
-  border-radius: 12px;
-  background: #f0f7f4;
-  color: #2f5d50;
-  font-weight: 700;
-}
-
-.topbar button,
-.modal button {
-  padding: 10px 16px;
-  border: none;
-  border-radius: 12px;
-  background: #2f5d50;
-  color: white;
-  cursor: pointer;
-}
-
-.match-board {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
-}
-
-.match-board section {
-  padding: 18px;
-  border: 1px solid #e5e7eb;
-  border-radius: 16px;
-  background: #f9fafb;
-}
-
-.match-board h3 {
-  margin: 0 0 14px;
-  color: #174236;
-  font-size: 18px;
-}
-
-.word-item {
-  display: block;
-  width: 100%;
-  min-height: 48px;
-  margin-bottom: 10px;
-  padding: 12px 14px;
-  border: 1px solid #d1d5db;
-  border-radius: 12px;
-  background: white;
-  color: #1f2937;
-  font-size: 17px;
-  text-align: left;
-  cursor: pointer;
-  transition: 0.15s;
-}
-
-.word-item:hover:not(:disabled),
-.word-item.selected {
-  border-color: #2f5d50;
-  background: #f0f7f4;
-}
-
-.word-item.done {
-  border-color: #16a34a;
-  background: #dcfce7;
-  color: #166534;
-}
-
-.feedback {
-  min-height: 24px;
-  margin: 18px 0 0;
-  color: #6b7280;
-  text-align: center;
-}
-
-.feedback.ok {
-  color: #16a34a;
-}
-
-.feedback.bad {
-  color: #dc2626;
-}
-
-.overlay {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 18px;
-  background: rgba(15, 23, 42, 0.54);
-}
-
-.modal {
-  width: min(360px, calc(100% - 32px));
-  padding: 26px;
-  border-radius: 18px;
-  background: white;
-  text-align: center;
-  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.2);
-}
-
-.modal h3 {
-  margin: 0 0 10px;
-  color: #174236;
-}
-
-.modal p {
-  margin: 0 0 16px;
-  color: #4b5563;
-}
-
-@media (max-width: 680px) {
-  .match-board {
-    grid-template-columns: 1fr;
-  }
-}
-</style>

@@ -49,11 +49,11 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { characters } from '../../data/characters'
 import { sample } from '../../utils/random'
 
-const question = ref(makeQuestion())
+const question = ref(null)
 const picked = ref(null)
 const correct = ref(false)
 const score = ref(0)
@@ -103,6 +103,8 @@ function makeQuestion() {
   }
 }
 
+question.value = makeQuestion()
+
 function choose(value) {
   if (picked.value !== null) {
     return
@@ -136,125 +138,11 @@ function nextQuestion() {
   picked.value = null
   correct.value = false
 }
+
+const props = defineProps({ gameId: { type: String, default: '' } })
+const emit = defineEmits(['mark-complete'])
+
+
+
+watch(correct, (v) => { if (props.gameId && v) emit('mark-complete', score.value) })
 </script>
-
-<style scoped>
-.hud {
-  display: flex;
-  gap: 12px;
-  margin-bottom: 22px;
-  flex-wrap: wrap;
-}
-
-.hud-item {
-  display: flex;
-  flex-direction: column;
-  padding: 8px 16px;
-  border-radius: 12px;
-  background: #f0f7f4;
-}
-
-.hud-item span {
-  font-size: 12px;
-  color: #6b7280;
-}
-
-.hud-item strong {
-  font-size: 18px;
-  color: #2f5d50;
-}
-
-.stage {
-  text-align: center;
-}
-
-.prompt {
-  color: #6b7280;
-  margin: 0 0 12px;
-}
-
-.statement {
-  max-width: 560px;
-  margin: 0 auto 26px;
-  padding: 24px;
-  border-radius: 16px;
-  background: #f9fafb;
-  border: 1px solid #eef2f7;
-  font-size: 24px;
-  color: #174236;
-}
-
-.choices {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 16px;
-  max-width: 460px;
-  margin: 0 auto;
-}
-
-.choice {
-  padding: 20px;
-  border: 1px solid #d1d5db;
-  border-radius: 16px;
-  background: white;
-  font-size: 22px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: 0.15s;
-}
-
-.choice:hover:not(:disabled) {
-  transform: translateY(-2px);
-  border-color: #2f5d50;
-}
-
-.choice.correct {
-  background: #dcfce7;
-  border-color: #16a34a;
-  color: #166534;
-}
-
-.choice.wrong {
-  background: #fee2e2;
-  border-color: #dc2626;
-  color: #991b1b;
-}
-
-.choice.dimmed {
-  opacity: 0.5;
-}
-
-.footer {
-  margin-top: 22px;
-  min-height: 48px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-}
-
-.feedback {
-  margin: 0;
-  font-size: 16px;
-  color: #dc2626;
-}
-
-.feedback.ok {
-  color: #16a34a;
-}
-
-.next {
-  padding: 10px 22px;
-  border: none;
-  border-radius: 12px;
-  background: #2f5d50;
-  color: white;
-  font-size: 15px;
-  cursor: pointer;
-  transition: 0.2s;
-}
-
-.next:hover {
-  background: #174236;
-}
-</style>

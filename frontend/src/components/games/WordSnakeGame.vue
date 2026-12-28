@@ -9,10 +9,10 @@
         <span>生命</span>
         <strong>{{ life }}</strong>
       </div>
-      <div class="hud-item target">
-        <span>目标组词</span>
-        <strong>{{ targetWord[0] }} + ? = {{ targetWord }}</strong>
-      </div>
+    <div class="hud-item target">
+      <span>目标组词</span>
+      <strong>{{ targetWord[0] }} + ? = {{ targetWord }}</strong>
+    </div>
     </div>
 
     <div class="speed-box">
@@ -36,14 +36,15 @@
       <button @click="setDirection('right')">→</button>
     </div>
 
-    <p class="tip" :class="{ ok: feedbackKind === 'ok', bad: feedbackKind === 'bad' }">
+    <p class="tip" role="status" :class="{ ok: feedbackKind === 'ok', bad: feedbackKind === 'bad' }">
       {{ feedback }}
     </p>
 
     <div v-if="isFinished" class="overlay">
       <div class="modal">
-        <h3>{{ score >= 100 ? '通关成功' : '游戏结束' }}</h3>
-        <p>最终积分：{{ score }}</p>
+        <h3>{{ score >= 100 ? '组词通关！' : '游戏结束' }}</h3>
+        <p>最终积分：{{ score }} · 最长吃对 {{ bestStreak }} 次</p>
+        <p v-if="missedWords.length"><template v-for="word in missedWords" :key="word">{{ word }} </template><br>记住：吃到上面词语里的字才算对哦。</p>
         <button @click="resetAll">再来一局</button>
       </div>
     </div>
@@ -51,7 +52,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { snakeWords } from '../../data/addedGameData'
 import { distractors, sample, shuffle } from '../../utils/random'
 
@@ -64,6 +65,9 @@ const ROWS = H / CELL
 const canvasRef = ref(null)
 const score = ref(0)
 const life = ref(3)
+const bestStreak = ref(0)
+const missedWords = ref([])
+const streak = ref(0)
 const targetWord = ref(snakeWords[0])
 const currentSpeed = ref(400)
 const gameRunning = ref(false)
@@ -76,6 +80,7 @@ let direction = 'right'
 let nextDirection = 'right'
 let foods = []
 let moveTimer = null
+let queuedTurns = []
 
 const isFinished = computed(() => score.value >= 100 || life.value <= 0)
 
@@ -109,6 +114,7 @@ function pickRandomWord() {
 }
 
 function createFoods() {
+  foods = []
   const correctChar = targetWord.value[1]
   const pool = [...new Set(snakeWords.map((word) => word[1]))]
   const chars = shuffle([correctChar, ...distractors(pool, correctChar, 3)])
@@ -175,6 +181,19 @@ function drawFoods() {
     ctx.textBaseline = 'middle'
     ctx.fillText(food.char, food.x * CELL + CELL / 2, food.y * CELL + CELL / 2)
   })
+  if (snake.length) {
+    const head = snake[0]
+    ctx.strokeStyle = '#a58a62'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(W - 26, head.y * CELL + CELL / 2)
+    ctx.lineTo(W - 7, head.y * CELL + CELL / 2)
+    ctx.moveTo(W - 7, head.y * CELL + CELL / 2)
+    ctx.lineTo(W - 14, head.y * CELL + CELL / 2 - 6)
+    ctx.moveTo(W - 7, head.y * CELL + CELL / 2)
+    ctx.lineTo(W - 14, head.y * CELL + CELL / 2 + 6)
+    ctx.stroke()
+  }
 }
 
 function roundCell(x, y, radius) {
@@ -208,24 +227,26 @@ function moveSnake() {
     return
   }
 
+  if (queuedTurns.length) nextDirection = queuedTurns.shift()
   direction = nextDirection
   const head = { ...snake[0] }
   if (direction === 'up') head.y -= 1
   if (direction === 'down') head.y += 1
   if (direction === 'left') head.x -= 1
   if (direction === 'right') head.x += 1
-  head.x = (head.x + COLS) % COLS
-  head.y = (head.y + ROWS) % ROWS
 
-  if (snake.some((part) => sameCell(part, head))) {
+  const hitsWall = head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS
+  const eats = foods.some((food) => sameCell(food, head))
+  const safeFromTail = snake.slice(0, -1).some((part) => sameCell(part, head))
+  if (hitsWall || (!eats && safeFromTail)) {
     life.value -= 1
-    feedback.value = '撞到自己的身体，扣 1 点生命。'
+    feedback.value = hitsWall ? '碰到边界了，扣 1 点生命。' : '撞到身体了，扣 1 点生命。'
     feedbackKind.value = 'bad'
     if (life.value <= 0) {
       gameRunning.value = false
       clearInterval(moveTimer)
     }
-    resetSnake()
+    if (life.value > 0) resetSnake()
     render()
     return
   }
@@ -243,6 +264,8 @@ function moveSnake() {
 function handleFood(food) {
   if (food.correct) {
     score.value += 10
+    streak.value += 1
+    bestStreak.value = Math.max(bestStreak.value, streak.value)
     feedback.value = `吃对了：${targetWord.value}`
     feedbackKind.value = 'ok'
     if (score.value >= 100) {
@@ -254,6 +277,8 @@ function handleFood(food) {
     createFoods()
   } else {
     life.value -= 1
+    streak.value = 0
+    if (missedWords.value.length < 3 && !missedWords.value.includes(targetWord.value)) missedWords.value.push(targetWord.value)
     snake.pop()
     feedback.value = `吃错了，目标是“${targetWord.value[1]}”。`
     feedbackKind.value = 'bad'
@@ -266,14 +291,15 @@ function handleFood(food) {
 }
 
 function setDirection(next) {
-  const blocked =
-    (direction === 'up' && next === 'down') ||
-    (direction === 'down' && next === 'up') ||
-    (direction === 'left' && next === 'right') ||
-    (direction === 'right' && next === 'left')
-  if (!blocked) {
-    nextDirection = next
-  }
+  if (gameRunning.value) queueDirection(next)
+}
+
+function queueDirection(next) {
+  const opposite = { up: 'down', down: 'up', left: 'right', right: 'left' }
+  if (!next || opposite[next] === nextDirection || next === nextDirection) return
+  const last = queuedTurns.length ? queuedTurns[queuedTurns.length - 1] : nextDirection
+  if (opposite[next] === last || queuedTurns.length >= 2) return
+  queuedTurns.push(next)
 }
 
 function keyHandler(event) {
@@ -284,6 +310,9 @@ function keyHandler(event) {
     ArrowRight: 'right',
   }
   if (map[event.key]) {
+    if (!gameRunning.value) {
+      return
+    }
     event.preventDefault()
     setDirection(map[event.key])
   }
@@ -307,8 +336,12 @@ function setSpeed(speed) {
 
 function resetAll() {
   clearInterval(moveTimer)
+  queuedTurns = []
   score.value = 0
   life.value = 3
+  bestStreak.value = 0
+  streak.value = 0
+  missedWords.value = []
   gameRunning.value = false
   feedback.value = '方向键或屏幕按钮控制小蛇，吃到能组成目标词语的汉字。'
   feedbackKind.value = ''
@@ -329,135 +362,13 @@ onBeforeUnmount(() => {
   clearInterval(moveTimer)
   window.removeEventListener('keydown', keyHandler)
 })
+
+
+
+
+
+
+const props = defineProps({ gameId: { type: String, default: '' } })
+const emit = defineEmits(['mark-complete'])
+watch([score, isFinished], () => { if (props.gameId && score.value > 0 && isFinished.value) emit('mark-complete', score.value) })
 </script>
-
-<style scoped>
-.snake-game {
-  position: relative;
-}
-
-.hud,
-.speed-box,
-.buttons,
-.dpad {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.hud {
-  margin-bottom: 14px;
-}
-
-.hud-item {
-  display: flex;
-  flex-direction: column;
-  padding: 8px 16px;
-  border-radius: 12px;
-  background: #f0f7f4;
-}
-
-.hud-item span {
-  font-size: 12px;
-  color: #6b7280;
-}
-
-.hud-item strong {
-  color: #2f5d50;
-  font-size: 18px;
-}
-
-.hud-item.target {
-  min-width: 220px;
-}
-
-.speed-box {
-  margin-bottom: 12px;
-  color: #6b7280;
-}
-
-.speed-box button,
-.buttons button,
-.dpad button,
-.modal button {
-  padding: 10px 14px;
-  border: 1px solid #d1d5db;
-  border-radius: 12px;
-  background: white;
-  color: #374151;
-  cursor: pointer;
-}
-
-.speed-box button.active,
-.buttons button:first-child,
-.modal button {
-  border-color: #2f5d50;
-  background: #2f5d50;
-  color: white;
-}
-
-.snake-canvas {
-  display: block;
-  width: min(100%, 600px);
-  aspect-ratio: 1 / 1;
-  margin: 0 auto 14px;
-  border: 1px solid #d1d5db;
-  border-radius: 18px;
-  background: #f8fafc;
-}
-
-.buttons,
-.dpad {
-  justify-content: center;
-  margin-bottom: 12px;
-}
-
-.dpad button {
-  min-width: 46px;
-  font-size: 18px;
-}
-
-.tip {
-  min-height: 24px;
-  margin: 0;
-  color: #6b7280;
-  text-align: center;
-}
-
-.tip.ok {
-  color: #16a34a;
-}
-
-.tip.bad {
-  color: #dc2626;
-}
-
-.overlay {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 18px;
-  background: rgba(15, 23, 42, 0.54);
-}
-
-.modal {
-  width: min(340px, calc(100% - 32px));
-  padding: 26px;
-  border-radius: 18px;
-  background: white;
-  text-align: center;
-  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.2);
-}
-
-.modal h3 {
-  margin: 0 0 10px;
-  color: #174236;
-}
-
-.modal p {
-  margin: 0 0 16px;
-  color: #4b5563;
-}
-</style>

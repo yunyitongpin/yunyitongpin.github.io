@@ -2,7 +2,6 @@ import { fileURLToPath, URL } from 'node:url'
 
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import vueDevTools from 'vite-plugin-vue-devtools'
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -10,7 +9,6 @@ export default defineConfig({
   // 因此 base 使用默认根路径 '/'（无需仓库名前缀）。
   plugins: [
     vue(),
-    vueDevTools(),
   ],
   server: {
     port: 2222, // Vite 默认端口，可修改为你需要的端口

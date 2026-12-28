@@ -6,10 +6,14 @@
     prompt-kind="text"
     :get-answer="(c) => c.char"
     option-kind="char"
+    @mark-complete="onComplete"
   />
 </template>
 
-<script setup>
-import QuizGame from './QuizGame.vue'
+<script setup>import QuizGame from '../QuizGame.vue'
+
+const emit = defineEmits(['mark-complete'])
+defineProps({ gameId: { type: String, default: '' } })
+const onComplete = (score) => emit('mark-complete', score)
 import { characters } from '../../data/characters'
 </script>

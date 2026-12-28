@@ -50,9 +50,10 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { radicalCategories } from '../../data/addedGameData'
 import { shuffle } from '../../utils/random'
+
 
 const charToCat = new Map()
 radicalCategories.forEach((category, index) => {
@@ -129,174 +130,11 @@ function getRemain(index) {
 }
 
 newRound()
+
+const props = defineProps({ gameId: { type: String, default: '' } })
+const emit = defineEmits(['mark-complete'])
+
+
+
+watch(winFlag, (v) => { if (props.gameId && v && score.value > 0) emit('mark-complete', score.value) })
 </script>
-
-<style scoped>
-.companion-game {
-  position: relative;
-}
-
-.hud {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 18px;
-}
-
-.score {
-  padding: 9px 14px;
-  border-radius: 12px;
-  background: #f0f7f4;
-  color: #2f5d50;
-  font-weight: 700;
-}
-
-.hud button,
-.modal button {
-  padding: 10px 16px;
-  border: none;
-  border-radius: 12px;
-  background: #2f5d50;
-  color: white;
-  cursor: pointer;
-}
-
-.categories {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 14px;
-  margin-bottom: 22px;
-}
-
-.category-card {
-  display: flex;
-  min-height: 124px;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  border: 1px solid #d1d5db;
-  border-radius: 16px;
-  background: white;
-  color: #174236;
-  cursor: pointer;
-  transition: 0.15s;
-}
-
-.category-card:hover {
-  border-color: #2f5d50;
-  transform: translateY(-2px);
-}
-
-.category-card.completed {
-  border-color: #16a34a;
-  background: #dcfce7;
-}
-
-.category-card strong {
-  font-size: 42px;
-  line-height: 1;
-}
-
-.category-card span {
-  font-weight: 700;
-}
-
-.category-card small {
-  color: #6b7280;
-}
-
-.characters-area {
-  padding: 18px;
-  border: 1px solid #e5e7eb;
-  border-radius: 16px;
-  background: #f9fafb;
-}
-
-.characters-area p {
-  margin: 0 0 14px;
-  color: #6b7280;
-  text-align: center;
-}
-
-.chars-grid {
-  display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  gap: 10px;
-}
-
-.char-card {
-  aspect-ratio: 1 / 1;
-  border: 1px solid #d1d5db;
-  border-radius: 14px;
-  background: white;
-  color: #174236;
-  font-size: 32px;
-  font-weight: 800;
-  cursor: pointer;
-  transition: 0.15s;
-}
-
-.char-card.selected {
-  border-color: #2f5d50;
-  background: #f0f7f4;
-  transform: translateY(-2px);
-}
-
-.char-card.hidden {
-  visibility: hidden;
-}
-
-.feedback {
-  min-height: 24px;
-  margin: 18px 0 0;
-  color: #6b7280;
-  text-align: center;
-}
-
-.feedback.ok {
-  color: #16a34a;
-}
-
-.feedback.bad {
-  color: #dc2626;
-}
-
-.overlay {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 18px;
-  background: rgba(15, 23, 42, 0.54);
-}
-
-.modal {
-  width: min(340px, calc(100% - 32px));
-  padding: 26px;
-  border-radius: 18px;
-  background: white;
-  text-align: center;
-  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.2);
-}
-
-.modal h3 {
-  margin: 0 0 10px;
-  color: #174236;
-}
-
-.modal p {
-  margin: 0 0 16px;
-  color: #4b5563;
-}
-
-@media (max-width: 760px) {
-  .categories {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  .chars-grid {
-    grid-template-columns: repeat(4, 1fr);
-  }
-}
-</style>

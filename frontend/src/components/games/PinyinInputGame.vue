@@ -40,7 +40,7 @@
 </template>
 
 <script setup>
-import { nextTick, ref } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import { characters } from '../../data/characters'
 import { sample } from '../../utils/random'
 
@@ -85,94 +85,13 @@ async function nextQuestion() {
   await nextTick()
   box.value?.focus()
 }
+
+
+
+
+
+
+const props = defineProps({ gameId: { type: String, default: '' } })
+const emit = defineEmits(['mark-complete'])
+watch(correct, (v) => { if (props.gameId && v) emit('mark-complete', score.value) })
 </script>
-
-<style scoped>
-.hud {
-  display: flex;
-  gap: 12px;
-  margin-bottom: 22px;
-  flex-wrap: wrap;
-}
-
-.hud-item {
-  display: flex;
-  flex-direction: column;
-  padding: 8px 16px;
-  border-radius: 12px;
-  background: #f0f7f4;
-}
-
-.hud-item span {
-  font-size: 12px;
-  color: #6b7280;
-}
-
-.hud-item strong {
-  font-size: 18px;
-  color: #2f5d50;
-}
-
-.stage {
-  text-align: center;
-}
-
-.prompt {
-  color: #6b7280;
-  margin: 0 0 12px;
-}
-
-.char {
-  font-size: 96px;
-  line-height: 1.1;
-  font-weight: 700;
-  color: #174236;
-  margin-bottom: 24px;
-}
-
-.entry {
-  display: flex;
-  gap: 12px;
-  justify-content: center;
-  flex-wrap: wrap;
-}
-
-.field {
-  width: 240px;
-  padding: 14px 16px;
-  border: 1px solid #d1d5db;
-  border-radius: 14px;
-  font-size: 20px;
-  text-align: center;
-}
-
-.field:focus {
-  outline: none;
-  border-color: #2f5d50;
-}
-
-.action {
-  padding: 14px 24px;
-  border: none;
-  border-radius: 14px;
-  background: #2f5d50;
-  color: white;
-  font-size: 16px;
-  cursor: pointer;
-  transition: 0.2s;
-}
-
-.action:hover {
-  background: #174236;
-}
-
-.feedback {
-  margin: 18px 0 0;
-  font-size: 16px;
-  color: #dc2626;
-}
-
-.feedback.ok {
-  color: #16a34a;
-}
-</style>

@@ -38,9 +38,10 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { characters } from '../../data/characters'
 import { shuffle } from '../../utils/random'
+
 
 const MATCH_SIZE = 8 // 每局随机抽取的汉字数量，避免题库变大后牌面过多
 
@@ -102,111 +103,13 @@ function flip(card) {
 }
 
 start()
+
+const emit = defineEmits(['mark-complete'])
+const props = defineProps({ gameId: { type: String, default: '' } })
+const markComplete = (value) => emit('mark-complete', value)
+
+
+
+
+watch(won, (v) => { if (props.gameId && v) markComplete(matched.value.length * 10) })
 </script>
-
-<style scoped>
-.hud {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 18px;
-}
-
-.hud-item {
-  display: flex;
-  flex-direction: column;
-  padding: 8px 16px;
-  border-radius: 12px;
-  background: #f0f7f4;
-}
-
-.hud-item span {
-  font-size: 12px;
-  color: #6b7280;
-}
-
-.hud-item strong {
-  font-size: 18px;
-  color: #2f5d50;
-}
-
-.reset {
-  margin-left: auto;
-  padding: 10px 18px;
-  border: none;
-  border-radius: 12px;
-  background: #2f5d50;
-  color: white;
-  font-size: 14px;
-  cursor: pointer;
-  transition: 0.2s;
-}
-
-.reset:hover {
-  background: #174236;
-}
-
-.win-banner {
-  margin-bottom: 18px;
-  padding: 14px 18px;
-  border-radius: 14px;
-  background: #fef3c7;
-  color: #92400e;
-  text-align: center;
-}
-
-.board {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
-}
-
-.card {
-  position: relative;
-  aspect-ratio: 3 / 4;
-  border: 1px solid #e5e7eb;
-  border-radius: 16px;
-  background: linear-gradient(135deg, #2f5d50, #174236);
-  color: white;
-  font-size: 28px;
-  cursor: pointer;
-  transition: 0.2s;
-  display: grid;
-  place-items: center;
-}
-
-.card:hover:not(:disabled) {
-  transform: translateY(-3px);
-}
-
-.card.open {
-  background: white;
-  color: #1f2937;
-  border-color: #2f5d50;
-}
-
-.card.matched {
-  background: #f0f7f4;
-  color: #2f5d50;
-  border-color: #2f5d50;
-  cursor: default;
-  opacity: 0.85;
-}
-
-.card-kind {
-  position: absolute;
-  bottom: 8px;
-  font-size: 11px;
-  color: #6b7280;
-}
-
-@media (max-width: 640px) {
-  .board {
-    grid-template-columns: repeat(3, 1fr);
-  }
-
-  .card {
-    font-size: 22px;
-  }
-}
-</style>

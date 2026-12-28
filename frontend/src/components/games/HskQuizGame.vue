@@ -8,13 +8,18 @@
     :build-options="buildOptions"
     :format-option="(v) => `HSK ${v}`"
     option-kind="text"
+    @mark-complete="onComplete"
   />
 </template>
 
-<script setup>
-import QuizGame from './QuizGame.vue'
+<script setup>import QuizGame from '../QuizGame.vue'
+
+const emit = defineEmits(['mark-complete'])
+defineProps({ gameId: { type: String, default: '' } })
+const onComplete = (score) => emit('mark-complete', score)
 import { characters } from '../../data/characters'
 import { shuffle } from '../../utils/random'
+
 
 // HSK 等级范围有限（1–6），在正确答案附近取相邻等级作为干扰项。
 function buildOptions(item, answer) {

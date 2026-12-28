@@ -9,25 +9,23 @@
         <span>已完成</span>
         <strong>{{ solved }}</strong>
       </div>
-      <button class="reset" @click="newRound">换一个词</button>
+      <button class="reset" @click="newRound">{{ active ? '换一个词' : '再练一次' }}</button>
     </div>
 
     <p class="prompt">点击汉字，把它们排成正确的词语：</p>
 
     <div class="slots">
-      <span
+      <button
         v-for="(char, index) in building"
         :key="index"
         class="slot filled"
         :class="status"
+        title="收回这个字"
+        @click="undo"
       >
         {{ char }}
-      </span>
-      <span
-        v-for="n in target.length - building.length"
-        :key="`empty-${n}`"
-        class="slot"
-      ></span>
+      </button>
+      <span v-for="n in missing" :key="`empty-${n}`" class="slot"></span>
     </div>
 
     <div class="pool">
@@ -36,7 +34,7 @@
         :key="tile.id"
         class="tile"
         :class="{ used: tile.used }"
-        :disabled="tile.used || status === 'done'"
+        :disabled="tile.used || status === 'done' || active"
         @click="pick(tile)"
       >
         {{ tile.char }}
@@ -44,16 +42,17 @@
     </div>
 
     <div class="footer">
-      <p v-if="status === 'done'" class="feedback ok">拼对啦：{{ target }} 🎉</p>
-      <p v-else-if="status === 'wrong'" class="feedback">顺序不对，正确答案：{{ target }}</p>
-      <button v-if="status !== 'playing'" class="next" @click="newRound">下一题 →</button>
-      <button v-else class="clear" @click="reset">重选</button>
+      <p v-if="status === 'done'" class="feedback ok">拼对啦：{{ target }} <span v-if="streak >= 2">· 连对 {{ streak }} 题，额外 +{{ bonus }} 分</span></p>
+      <p v-else-if="retry" class="feedback bad">{{ active ? '差一点，再排一次这个词。' : (building.join('') === target ? `这次对了！再用一次正确的汉字：${target}` : `不是这个顺序。把「${lastWord}」换成正确词语「${target}」。`) }}</p>
+      <button v-if="!active" class="next" @click="newRound">下一题 →</button>
+      <button v-if="active" class="next" @click="startRetry">{{ retry ? '继续' : '重排正确的词' }}</button>
+      <button v-if="building.length && status !== 'done' && !active" class="clear" @click="undo">撤回最后一个字</button>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { characters } from '../../data/characters'
 import { sample, shuffle } from '../../utils/random'
 
@@ -66,9 +65,32 @@ const building = ref([])
 const status = ref('playing') // playing | done | wrong
 const score = ref(0)
 const solved = ref(0)
+const active = ref(false)
+const retry = ref(false)
+const answer = ref('')
+const missing = computed(() => {
+  const word = active.value ? answer.value : target.value
+  return Math.max(0, [...word].length - building.value.length)
+})
+const streak = ref(0)
+const bonus = ref(0)
+const missed = ref([])
+let lastWord = ''
 
 function newRound() {
-  target.value = sample(words)
+  active.value = retry.value
+  if (active.value) {
+    status.value = 'playing'
+    building.value = []
+    retry.value = false
+    startRetry()
+    return
+  }
+  const corrected = answer.value
+  let word = sample(words)
+  while (word === (corrected || target.value)) word = sample(words)
+  target.value = word
+  lastWord = word
   const chars = [...target.value]
   let order = shuffle(chars)
   // 尽量保证打乱后与原词不同。
@@ -82,10 +104,19 @@ function newRound() {
   tiles.value = order.map((char, i) => ({ id: i, char, used: false }))
   building.value = []
   status.value = 'playing'
+  retry.value = false
+}
+
+function startRetry() {
+  tiles.value = [...answer.value].map((char, i) => ({ id: i, char, used: false }))
+  building.value = []
+  status.value = 'playing'
+  retry.value = true
+  active.value = false
 }
 
 function pick(tile) {
-  if (tile.used || status.value !== 'playing') {
+  if (tile.used || status.value === 'done' || active.value) {
     return
   }
   tile.used = true
@@ -93,181 +124,39 @@ function pick(tile) {
   if (building.value.length === [...target.value].length) {
     if (building.value.join('') === target.value) {
       status.value = 'done'
-      score.value += 10
-      solved.value += 1
+      if (!active.value && !retry.value) {
+        streak.value += 1
+        bonus.value = streak.value >= 2 ? (streak.value - 1) * 5 : 0
+        score.value += 10 + bonus.value
+        solved.value += 1
+      }
+      missed.value = []
+      answer.value = active.value ? answer.value : target.value
+      retry.value = true
     } else {
-      status.value = 'wrong'
+      missed.value.push(target.value)
+      retry.value = true
     }
   }
 }
 
-function reset() {
-  tiles.value.forEach((tile) => {
-    tile.used = false
-  })
-  building.value = []
+function undo() {
+  if (status.value === 'done' || !building.value.length) return
+  const last = building.value.pop()
+  const tile = tiles.value.find((item) => item.char === last && item.used)
+  if (tile) tile.used = false
+  status.value = 'playing'
+  retry.value = true
 }
 
 newRound()
+
+const props = defineProps({ gameId: { type: String, default: '' } })
+const emit = defineEmits(['mark-complete'])
+watch(score, (v) => { if (props.gameId && status.value === 'done') emit('mark-complete', v) })
 </script>
 
 <style scoped>
-.hud {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 18px;
-  flex-wrap: wrap;
-}
-
-.hud-item {
-  display: flex;
-  flex-direction: column;
-  padding: 8px 16px;
-  border-radius: 12px;
-  background: #f0f7f4;
-}
-
-.hud-item span {
-  font-size: 12px;
-  color: #6b7280;
-}
-
-.hud-item strong {
-  font-size: 18px;
-  color: #2f5d50;
-}
-
-.reset {
-  margin-left: auto;
-  padding: 10px 18px;
-  border: none;
-  border-radius: 12px;
-  background: #2f5d50;
-  color: white;
-  font-size: 14px;
-  cursor: pointer;
-  transition: 0.2s;
-}
-
-.reset:hover {
-  background: #174236;
-}
-
-.prompt {
-  text-align: center;
-  color: #6b7280;
-  margin: 0 0 18px;
-}
-
-.slots {
-  display: flex;
-  gap: 12px;
-  justify-content: center;
-  margin-bottom: 26px;
-}
-
-.slot {
-  width: 64px;
-  height: 64px;
-  border: 2px dashed #d1d5db;
-  border-radius: 14px;
-  display: grid;
-  place-items: center;
-  font-size: 34px;
-  font-weight: 700;
-  color: #174236;
-}
-
-.slot.filled {
-  border-style: solid;
-  border-color: #2f5d50;
-  background: #f0f7f4;
-}
-
-.slot.done {
-  border-color: #16a34a;
-  background: #dcfce7;
-}
-
-.slot.wrong {
-  border-color: #dc2626;
-  background: #fee2e2;
-}
-
-.pool {
-  display: flex;
-  gap: 12px;
-  justify-content: center;
-  flex-wrap: wrap;
-}
-
-.tile {
-  width: 64px;
-  height: 64px;
-  border: 1px solid #d1d5db;
-  border-radius: 14px;
-  background: white;
-  font-size: 30px;
-  font-weight: 700;
-  color: #174236;
-  cursor: pointer;
-  transition: 0.15s;
-}
-
-.tile:hover:not(:disabled) {
-  border-color: #2f5d50;
-  transform: translateY(-3px);
-}
-
-.tile.used {
-  opacity: 0.3;
-  cursor: default;
-}
-
-.footer {
-  margin-top: 24px;
-  min-height: 48px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-}
-
-.feedback {
-  margin: 0;
-  font-size: 16px;
-  color: #dc2626;
-}
-
-.feedback.ok {
-  color: #16a34a;
-}
-
-.next,
-.clear {
-  padding: 10px 22px;
-  border: none;
-  border-radius: 12px;
-  background: #2f5d50;
-  color: white;
-  font-size: 15px;
-  cursor: pointer;
-  transition: 0.2s;
-}
-
-.clear {
-  background: white;
-  color: #374151;
-  border: 1px solid #d1d5db;
-}
-
-.next:hover {
-  background: #174236;
-}
-
-.clear:hover {
-  border-color: #2f5d50;
-  color: #2f5d50;
-}
+.scramble .slots button.slot { border-top: 0; border-left: 0; border-right: 0; padding: 0; cursor: pointer; font: 500 30px / 1 var(--font-kai); }
+.scramble .slots button:disabled { cursor: default; }
 </style>

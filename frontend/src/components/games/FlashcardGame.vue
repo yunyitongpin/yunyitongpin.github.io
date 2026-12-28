@@ -45,9 +45,10 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { characters } from '../../data/characters'
 import { shuffle } from '../../utils/random'
+
 
 const deck = ref(shuffle(characters))
 const index = ref(0)
@@ -78,177 +79,9 @@ function mark(isKnown) {
   index.value += 1
   flipped.value = false
 }
+
+
+const props = defineProps({ gameId: { type: String, default: '' } })
+const emit = defineEmits(['mark-complete'])
+watch([index, unsure], () => { if (props.gameId && index.value >= deck.value.length && known.value > unsure.value) emit('mark-complete', known.value * 10) })
 </script>
-
-<style scoped>
-.hud {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 22px;
-  flex-wrap: wrap;
-}
-
-.hud-item {
-  display: flex;
-  flex-direction: column;
-  padding: 8px 16px;
-  border-radius: 12px;
-  background: #f0f7f4;
-}
-
-.hud-item span {
-  font-size: 12px;
-  color: #6b7280;
-}
-
-.hud-item strong {
-  font-size: 18px;
-  color: #2f5d50;
-}
-
-.reset {
-  margin-left: auto;
-  padding: 10px 18px;
-  border: none;
-  border-radius: 12px;
-  background: #2f5d50;
-  color: white;
-  font-size: 14px;
-  cursor: pointer;
-  transition: 0.2s;
-}
-
-.reset:hover {
-  background: #174236;
-}
-
-.card-area {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 22px;
-}
-
-.card {
-  width: 100%;
-  max-width: 420px;
-  min-height: 260px;
-  border: 1px solid #e5e7eb;
-  border-radius: 22px;
-  background: white;
-  cursor: pointer;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.08);
-  transition: 0.2s;
-  padding: 24px;
-}
-
-.card:hover {
-  transform: translateY(-4px);
-  border-color: #2f5d50;
-}
-
-.card.flipped {
-  background: #f0f7f4;
-}
-
-.face {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  min-height: 210px;
-}
-
-.big {
-  font-size: 110px;
-  line-height: 1;
-  font-weight: 700;
-  color: #174236;
-}
-
-.front small {
-  color: #9ca3af;
-}
-
-.back .pinyin {
-  margin: 0;
-  font-size: 22px;
-  color: #2f5d50;
-  font-weight: 600;
-}
-
-.back .meaning {
-  margin: 0;
-  font-size: 18px;
-  color: #374151;
-}
-
-.back .words {
-  margin: 0;
-  color: #6b7280;
-}
-
-.actions {
-  display: flex;
-  gap: 14px;
-}
-
-.mark {
-  padding: 12px 28px;
-  border-radius: 14px;
-  border: 1px solid #d1d5db;
-  font-size: 16px;
-  cursor: pointer;
-  transition: 0.2s;
-}
-
-.mark.known {
-  background: #2f5d50;
-  border-color: #2f5d50;
-  color: white;
-}
-
-.mark.known:hover {
-  background: #174236;
-}
-
-.mark.unsure {
-  background: white;
-  color: #92400e;
-  border-color: #fcd34d;
-}
-
-.mark.unsure:hover {
-  background: #fffbeb;
-}
-
-.summary {
-  text-align: center;
-}
-
-.win-banner {
-  margin: 0 auto 18px;
-  max-width: 460px;
-  padding: 16px 18px;
-  border-radius: 14px;
-  background: #fef3c7;
-  color: #92400e;
-}
-
-.next {
-  padding: 10px 22px;
-  border: none;
-  border-radius: 12px;
-  background: #2f5d50;
-  color: white;
-  font-size: 15px;
-  cursor: pointer;
-  transition: 0.2s;
-}
-
-.next:hover {
-  background: #174236;
-}
-</style>

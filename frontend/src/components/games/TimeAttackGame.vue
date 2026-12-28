@@ -43,7 +43,7 @@
 </template>
 
 <script setup>
-import { onUnmounted, ref } from 'vue'
+import { onUnmounted, ref, watch } from 'vue'
 import { characters } from '../../data/characters'
 import { sample, distractors, shuffle } from '../../utils/random'
 
@@ -113,121 +113,11 @@ function optionClass(option) {
 }
 
 onUnmounted(() => clearInterval(timer))
+
+const props = defineProps({ gameId: { type: String, default: '' } })
+const emit = defineEmits(['mark-complete'])
+
+
+
+watch(finished, (v) => { if (props.gameId && v && score.value > 0) emit('mark-complete', score.value) })
 </script>
-
-<style scoped>
-.hud {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 22px;
-  flex-wrap: wrap;
-}
-
-.hud-item {
-  display: flex;
-  flex-direction: column;
-  padding: 8px 16px;
-  border-radius: 12px;
-  background: #f0f7f4;
-}
-
-.hud-item span {
-  font-size: 12px;
-  color: #6b7280;
-}
-
-.hud-item strong {
-  font-size: 18px;
-  color: #2f5d50;
-}
-
-.reset {
-  margin-left: auto;
-  padding: 10px 18px;
-  border: none;
-  border-radius: 12px;
-  background: #2f5d50;
-  color: white;
-  font-size: 14px;
-  cursor: pointer;
-  transition: 0.2s;
-}
-
-.reset:hover {
-  background: #174236;
-}
-
-.intro {
-  text-align: center;
-}
-
-.tip {
-  color: #6b7280;
-}
-
-.win-banner {
-  margin: 0 auto 16px;
-  max-width: 460px;
-  padding: 14px 18px;
-  border-radius: 14px;
-  background: #fef3c7;
-  color: #92400e;
-}
-
-.stage {
-  text-align: center;
-}
-
-.prompt {
-  color: #6b7280;
-  margin: 0 0 12px;
-}
-
-.char {
-  font-size: 96px;
-  line-height: 1.1;
-  font-weight: 700;
-  color: #174236;
-  margin-bottom: 24px;
-}
-
-.options {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 14px;
-  max-width: 460px;
-  margin: 0 auto;
-}
-
-.option {
-  padding: 16px;
-  border: 1px solid #d1d5db;
-  border-radius: 14px;
-  background: white;
-  font-size: 22px;
-  cursor: pointer;
-  transition: 0.12s;
-}
-
-.option:hover:not(:disabled) {
-  border-color: #2f5d50;
-  transform: translateY(-2px);
-}
-
-.option.correct {
-  background: #dcfce7;
-  border-color: #16a34a;
-  color: #166534;
-}
-
-.option.wrong {
-  background: #fee2e2;
-  border-color: #dc2626;
-  color: #991b1b;
-}
-
-.option.dimmed {
-  opacity: 0.55;
-}
-</style>
